@@ -8,9 +8,10 @@ A reusable cross-platform application update system providing one shared Rust up
 - **Phase 5 (`universal-updater-flutter`)**: Rust bridge crate complete; Dart/Flutter package pending.
 - **Phase 6 (`universal-updater-apple`, `apple/`)**: Implemented; Rust build, UniFFI XCFramework packaging, and Swift tests wired into macOS CI.
 - **Phase 7 (`universal-updater-desktop`)**: Implemented for Windows, Linux, and macOS Phase 6 compatibility; Rust builds and native OS tests wired into CI.
+- **Phase 8 (`universal-updater-core/src/provider/*`)**: Implemented GitHub Releases (reference), GitLab Releases, Generic HTTPS, and Self-Hosted release providers; Rust builds and tests wired into CI.
 
 ## Architecture
-- **Shared Core (`crates/universal-updater-core`, Rust 2024)**: Semantic versioning (3- and 4-part + prerelease), channel/mandatory/downgrade policies, platform/architecture asset selection, versioned signed JSON manifests (deterministic binary Ed25519 signing), GitHub Releases provider, modular secure download engine (`download/{mod,http,storage,integrity,progress}.rs`), 14-state lifecycle machine, structured bounded event bus (`events.rs`), durable platform-independent session persistence & recovery (`session.rs`), central `UpdateOrchestrator` (`orchestrator.rs`), and Phase 1/2 `Updater` facade.
+- **Shared Core (`crates/universal-updater-core`, Rust 2024)**: Semantic versioning (3- and 4-part + prerelease), channel/mandatory/downgrade policies, platform/architecture asset selection, versioned signed JSON manifests (deterministic binary Ed25519 signing), modular release providers (`provider/{mod,http,github,gitlab,generic_https,self_hosted}.rs` covering GitHub Releases, GitLab Releases, Generic HTTPS feeds/manifests, and Self-Hosted servers), modular secure download engine (`download/{mod,http,storage,integrity,progress}.rs`), 14-state lifecycle machine, structured bounded event bus (`events.rs`), durable platform-independent session persistence & recovery (`session.rs`), central `UpdateOrchestrator` (`orchestrator.rs`), and Phase 1/2 `Updater` facade.
 - **Rust JNI Bridge (`crates/universal-updater-jni`) & Android SDK (`android/universal-updater`, `android/universal-updater-compose`)**: Kotlin SDK with WorkManager scheduling, `StatFs` storage checks, encrypted anti-replay persistence, API 33+ permission-aware notifications, restricted `FileProvider`, `PackageInstaller.Session` handoff, and optional Material 3 Compose components.
 - **Rust Flutter Bridge (`crates/universal-updater-flutter`)**: `flutter_rust_bridge` v2–ready bridge crate (`flutter/universal_updater/` Dart package pending).
 - **Rust Apple Bridge (`crates/universal-updater-apple`) & Swift Package (`apple/`)**: UniFFI-ready Rust staticlib/XCFramework crate + Swift Package Manager library (`UniversalUpdater` core actor SDK + optional `UniversalUpdaterUI` SwiftUI module) for iOS, iPadOS, and macOS.
@@ -21,6 +22,7 @@ A reusable cross-platform application update system providing one shared Rust up
 - [Manifest Specification (v1)](docs/MANIFEST_SPEC.md)
 - [Download Engine Guide (Phase 2)](docs/DOWNLOAD_ENGINE.md)
 - [Orchestration & State Management (Phase 3)](docs/ORCHESTRATION.md)
+- [Release Providers Guide (Phase 8)](docs/PROVIDERS.md)
 - [Native Android Integration Guide (Phase 4)](docs/ANDROID_INTEGRATION.md)
 - [Apple Platform Integration Guide (Phase 6)](docs/APPLE_INTEGRATION.md)
 - [Desktop Integration Guide (Phase 7)](docs/DESKTOP_INTEGRATION.md)

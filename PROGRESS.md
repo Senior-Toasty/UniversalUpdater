@@ -1,7 +1,7 @@
 # Progress
 
 ## Overall status
-<badge>Phase 7 (Desktop Integration) — Implemented & statically validated; Windows, Linux, and macOS runtime/CI verification pending toolchain hosts</badge>
+<badge>Phase 8 (Additional Release Providers) — Implemented & statically validated; Rust/CI runtime verification pending toolchain hosts</badge>
 
 ## Completed
 - [x] **Phase 0**: Project governance, architecture direction, licensing boundary documentation.
@@ -46,9 +46,15 @@
   - Implemented `LinuxDesktopAdapter` (`src/linux.rs`): XDG Base Directory resolution, `/etc/os-release` & DE/display detection, `0o700`/`0o600` owner-only storage/temp files, hardened `systemd` user units, `notify-send --` notifications, `xdg-open` reveal, and explicit non-auto-executing package-manager adapters (`AppImage`, `deb_apt`, `rpm_dnf`, `flatpak`, `snap`, `archive_reveal`).
   - Implemented `MacosCompatibilityAdapter` (`src/macos.rs`) reusing Phase 6 `universal-updater-apple` and `apple/` without duplicating update/Keychain/Gatekeeper logic.
   - Added comprehensive integration test suite `tests/desktop_integration.rs`, updated `.github/workflows/ci.yml` (`desktop-windows-and-linux` matrix + macOS desktop check), and added `docs/DESKTOP_INTEGRATION.md`.
+- [x] **Phase 8 (Additional Release Providers — GitLab, Generic HTTPS, Self-Hosted)** *(written & statically validated; Rust compilation and HTTP integration tests require a Rust toolchain host and are wired into CI)*:
+  - Refactored `crates/universal-updater-core/src/provider.rs` into `src/provider/{mod,http,github,gitlab,generic_https,self_hosted}.rs` with zero new external crates and non-breaking `UpdateProvider` defaults (`supports_release_listing`, `list_releases`).
+  - Added shared `ProviderAuth` (redacted `Debug`, `set_sensitive(true)`, header/control-char validation) and `ProviderHttpClient` with `reqwest::redirect::Policy::none()` and an explicit bounded redirect loop that strips **all** auth headers (`Authorization`, `PRIVATE-TOKEN`, custom headers) on cross-origin redirects, blocks HTTPS->HTTP downgrades, enforces bounded streaming reads, and handles HTTP `429`/`403` rate limits (`x-ratelimit-*` and GitLab `ratelimit-*`) and `Retry-After` backoff.
+  - Preserved reference `GitHubReleasesProvider` (now with `list_releases` and `retry_policy`) and added `GitLabReleasesProvider` (ID or percent-encoded path, `X-Next-Page` cycle-safe pagination, `upcoming_release` + SemVer filtering, `assets.links[]` normalization), `GenericHttpsProvider` (`ReleaseFeed` wrapped/list/single JSON + `SignedManifest` untrusted preview re-fetch, relative URL resolution, unknown field ignoring), and `SelfHostedProvider` (validated same-origin `releases_path` over `GenericHttpsProvider`).
+  - Added additive provider-switching helpers (`list_providers`, `select_default_provider`, `list_releases`, `fetch_release_metadata`) to `Updater` and `UpdateOrchestrator`, re-exported all new types at crate root.
+  - Added `crates/universal-updater-core/tests/providers_phase8.rs` (4 integration/security test suites) and `docs/PROVIDERS.md`; updated `docs/API_AND_INTEGRATION.md`, `PROGRESS.md`, `HANDOFF.md`, and `README.md`.
 
 ## Not yet implemented / pending verification
-- [ ] Run CI matrix (`rust-core`, `desktop-windows-and-linux`, `apple-xcframework-and-swift`, `android-jni-build`, `android-library`) on hosts with Rust/Xcode/Android SDK installed (current container has no `rustc`/`cargo`/`swift`/`xcodebuild`).
+- [ ] Run CI matrix (`rust-core` including `providers_phase8.rs`, `desktop-windows-and-linux`, `apple-xcframework-and-swift`, `android-jni-build`, `android-library`) on hosts with Rust/Xcode/Android SDK installed (current container has no `rustc`/`cargo`/`swift`/`xcodebuild`).
 - [ ] Finish Phase 5 `flutter/universal_updater/` Dart package, native platform plugin adapters, optional widgets, tests, and `docs/FLUTTER_INTEGRATION.md`.
 - [ ] Verify native Windows runtime behavior (Task Scheduler, Toast notifications, Explorer reveal, WOW64 detection) on a physical/CI Windows 10/11 host.
 - [ ] Verify native Linux graphical session behavior (`systemd --user`, `notify-send`, `xdg-open`, package-manager handoff prompts) on Ubuntu/Fedora/Arch desktop hosts.

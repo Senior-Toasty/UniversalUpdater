@@ -340,6 +340,74 @@ impl UpdateOrchestrator {
         }
     }
 
+    /// Returns the identifiers of all registered release providers.
+    pub async fn list_providers(&self) -> Vec<String> {
+        self.providers.read().await.keys().cloned().collect()
+    }
+
+    /// Selects a registered provider as the default used by [`UpdateOrchestrator::check_for_updates`].
+    pub async fn select_default_provider(&self, provider_id: &str) -> Result<()> {
+        if !self.providers.read().await.contains_key(provider_id) {
+            return Err(UpdaterError::ProviderNotFound(provider_id.to_owned()));
+        }
+        *self.default_provider_id.write().await = Some(provider_id.to_owned());
+        Ok(())
+    }
+
+    /// Lists available eligible releases from the chosen (or default) provider.
+    ///
+    /// Returned metadata is **untrusted** until verified through `check_with_provider`
+    /// or `check_with_manifest`.
+    pub async fn list_releases(&self, provider_id: Option<&str>) -> Result<Vec<ReleaseInfo>> {
+        let (provider, policy) = self.resolve_provider_and_policy(provider_id).await?;
+        let query = ReleaseQuery {
+            channel: policy.channel,
+            include_prerelease: policy.channel.allows_prerelease(),
+            target: self.target.clone(),
+            max_response_bytes: policy.max_metadata_size,
+        };
+        provider.list_releases(&query).await
+    }
+
+    /// Fetches normalized release metadata from the chosen (or default) provider
+    /// without advancing state or bypassing manifest verification.
+    pub async fn fetch_release_metadata(&self, provider_id: Option<&str>) -> Result<ReleaseInfo> {
+        let (provider, policy) = self.resolve_provider_and_policy(provider_id).await?;
+        let query = ReleaseQuery {
+            channel: policy.channel,
+            include_prerelease: policy.channel.allows_prerelease(),
+            target: self.target.clone(),
+            max_response_bytes: policy.max_metadata_size,
+        };
+        provider.fetch_latest_release(&query).await
+    }
+
+    async fn resolve_provider_and_policy(
+        &self,
+        provider_id: Option<&str>,
+    ) -> Result<(Arc<dyn UpdateProvider>, UpdatePolicy)> {
+        let id = match provider_id {
+            Some(id) => id.to_owned(),
+            None => self
+                .default_provider_id
+                .read()
+                .await
+                .clone()
+                .ok_or_else(|| {
+                    UpdaterError::ProviderNotFound("no default provider registered".to_owned())
+                })?,
+        };
+        let provider = self
+            .providers
+            .read()
+            .await
+            .get(&id)
+            .cloned()
+            .ok_or_else(|| UpdaterError::ProviderNotFound(id))?;
+        let policy = self.policy.read().await.clone();
+        Ok((provider, policy))
+    }
+
     /// Replaces the active [`UpdatePolicy`] after validating its invariants.
     pub async fn configure_policy(&self, policy: UpdatePolicy) -> Result<()> {
         policy.validate()?;

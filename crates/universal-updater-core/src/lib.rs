@@ -55,9 +55,12 @@ pub use policy::{
     ReleaseChannel, RetryPolicy, UpdateCheckMode, UpdateEligibility, UpdatePolicy,
 };
 pub use provider::{
-    DEFAULT_GITHUB_API_BASE_URL, GitHubReleasesConfig, GitHubReleasesProvider,
-    ProviderCapabilities, ReleaseAsset, ReleaseInfo, ReleaseQuery, UpdateProvider,
-    parse_github_release_json,
+    DEFAULT_GITLAB_API_BASE_URL, DEFAULT_GITLAB_MAX_PAGES, DEFAULT_GITLAB_PER_PAGE,
+    DEFAULT_GITHUB_API_BASE_URL, GenericHttpsConfig, GenericHttpsProvider, GenericMetadataFormat,
+    GitHubReleasesConfig, GitHubReleasesProvider, GitLabReleasesConfig, GitLabReleasesProvider,
+    ProviderAuth, ProviderCapabilities, ReleaseAsset, ReleaseInfo, ReleaseQuery,
+    SelfHostedProvider, SelfHostedProviderConfig, UpdateProvider, parse_generic_feed_json,
+    parse_github_release_json, parse_gitlab_releases_json,
 };
 pub use security::{
     MAX_REDIRECTS, TrustedKeyStore, UrlPolicy, compute_file_sha256, constant_time_eq,
