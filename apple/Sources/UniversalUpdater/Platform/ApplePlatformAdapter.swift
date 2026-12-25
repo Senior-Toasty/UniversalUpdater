@@ -184,6 +184,13 @@ public final class ApplePlatformAdapter: Sendable {
                 message: "verified artifact file is missing"
             )
         }
+        let resourceValues = try fileURL.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
+        guard resourceValues.isSymbolicLink != true, resourceValues.isRegularFile == true else {
+            throw UpdaterError(
+                kind: .security,
+                message: "refusing to hand off symlinked or non-regular artifact"
+            )
+        }
         let attrs = try FileManager.default.attributesOfItem(atPath: fileURL.path)
         let actualSize = (attrs[.size] as? NSNumber)?.uint64Value ?? 0
         guard actualSize == expectedSize else {

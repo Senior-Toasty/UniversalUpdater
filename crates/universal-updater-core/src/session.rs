@@ -17,7 +17,9 @@ use crate::events::SessionId;
 use crate::manifest::{AntiReplayState, VerifiedManifest};
 use crate::platform::PlatformTarget;
 use crate::policy::ReleaseChannel;
-use crate::security::sanitize_asset_filename;
+use crate::security::{
+    reject_duplicate_json_keys, sanitize_asset_filename, sanitize_diagnostic_text,
+};
 use crate::state::UpdateState;
 use crate::version::Version;
 
@@ -26,6 +28,9 @@ pub const SESSION_SCHEMA_VERSION: u32 = 1;
 
 /// Maximum allowed serialized session document size (2 MiB).
 pub const MAX_SESSION_FILE_BYTES: u64 = 2 * 1024 * 1024;
+
+/// Maximum number of session entries scanned from disk in a single [`SessionStore::list`] call.
+pub const MAX_SESSION_ENTRIES: usize = 1024;
 
 /// Verified update artifact descriptor handed off to a platform adapter.
 ///
@@ -145,8 +150,9 @@ impl PersistedUpdateSession {
         }
         if self.app_id != expected_app_id {
             return Err(UpdaterError::Persistence(format!(
-                "persisted app_id '{}' does not match expected '{expected_app_id}'",
-                self.app_id
+                "persisted app_id '{}' does not match expected '{}'",
+                sanitize_diagnostic_text(&self.app_id, 128),
+                sanitize_diagnostic_text(expected_app_id, 128)
             )));
         }
         if self.expires_at < self.created_at {
@@ -271,17 +277,21 @@ fn sanitize_session_id(session_id: &SessionId) -> Result<String> {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
     {
         return Err(UpdaterError::Persistence(format!(
-            "invalid session_id format '{raw}'"
+            "invalid session_id format '{}'",
+            sanitize_diagnostic_text(raw, 64)
         )));
     }
     Ok(raw.to_owned())
 }
 
-async fn set_non_executable(path: &Path) {
+static SESSION_TMP_COUNTER: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(1);
+
+async fn set_private_session_mode(path: &Path) {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let perms = std::fs::Permissions::from_mode(0o644);
+        let perms = std::fs::Permissions::from_mode(0o600);
         let _ = tokio::fs::set_permissions(path, perms).await;
     }
     #[cfg(not(unix))]
@@ -290,14 +300,64 @@ async fn set_non_executable(path: &Path) {
     }
 }
 
+async fn ensure_private_session_dir(dir: &Path) -> Result<()> {
+    match tokio::fs::symlink_metadata(dir).await {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
+                return Err(UpdaterError::Persistence(
+                    "session directory must not be a symlink".to_owned(),
+                ));
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            tokio::fs::create_dir_all(dir)
+                .await
+                .map_err(|io_e| {
+                    UpdaterError::Persistence(format!("failed to create session dir: {io_e}"))
+                })?;
+        }
+        Err(e) => {
+            return Err(UpdaterError::Persistence(format!(
+                "failed to stat session dir: {e}"
+            )));
+        }
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let perms = std::fs::Permissions::from_mode(0o700);
+        let _ = tokio::fs::set_permissions(dir, perms).await;
+    }
+    Ok(())
+}
+
+async fn sync_dir(dir: &Path) {
+    #[cfg(unix)]
+    {
+        if let Ok(d) = tokio::fs::File::open(dir).await {
+            let _ = d.sync_all().await;
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = dir;
+    }
+}
+
 #[async_trait]
 impl SessionStore for FileSessionStore {
     async fn save(&self, session: &PersistedUpdateSession) -> Result<()> {
-        tokio::fs::create_dir_all(&self.dir)
-            .await
-            .map_err(|e| UpdaterError::Persistence(format!("failed to create session dir: {e}")))?;
+        ensure_private_session_dir(&self.dir).await?;
 
         let path = self.session_path(&session.session_id)?;
+        if let Ok(meta) = tokio::fs::symlink_metadata(&path).await
+            && meta.file_type().is_symlink()
+        {
+            return Err(UpdaterError::Persistence(
+                "refusing to overwrite symlinked session file".to_owned(),
+            ));
+        }
+
         let serialized = serde_json::to_vec_pretty(session).map_err(|e| {
             UpdaterError::Persistence(format!("failed to serialize update session: {e}"))
         })?;
@@ -308,40 +368,68 @@ impl SessionStore for FileSessionStore {
             )));
         }
 
+        let seq = SESSION_TMP_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let tmp_name = format!(
-            ".{}.tmp",
+            ".{}.{}.{seq}.tmp",
             path.file_name()
                 .and_then(|n| n.to_str())
-                .unwrap_or("session.json")
+                .unwrap_or("session.json"),
+            std::process::id()
         );
         let tmp_path = self.dir.join(tmp_name);
 
-        let mut file = tokio::fs::File::create(&tmp_path).await.map_err(|e| {
+        let mut opts = tokio::fs::OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            opts.mode(0o600);
+        }
+        let mut file = opts.open(&tmp_path).await.map_err(|e| {
             UpdaterError::Persistence(format!("failed to create temp session: {e}"))
         })?;
-        file.write_all(&serialized)
-            .await
-            .map_err(|e| UpdaterError::Persistence(format!("failed to write temp session: {e}")))?;
-        file.sync_all()
-            .await
-            .map_err(|e| UpdaterError::Persistence(format!("failed to sync temp session: {e}")))?;
+        if let Err(e) = file.write_all(&serialized).await {
+            drop(file);
+            let _ = tokio::fs::remove_file(&tmp_path).await;
+            return Err(UpdaterError::Persistence(format!(
+                "failed to write temp session: {e}"
+            )));
+        }
+        if let Err(e) = file.sync_all().await {
+            drop(file);
+            let _ = tokio::fs::remove_file(&tmp_path).await;
+            return Err(UpdaterError::Persistence(format!(
+                "failed to sync temp session: {e}"
+            )));
+        }
         drop(file);
 
-        set_non_executable(&tmp_path).await;
-        tokio::fs::rename(&tmp_path, &path).await.map_err(|e| {
-            UpdaterError::Persistence(format!("failed to commit session file: {e}"))
-        })?;
+        set_private_session_mode(&tmp_path).await;
+        if let Err(e) = tokio::fs::rename(&tmp_path, &path).await {
+            let _ = tokio::fs::remove_file(&tmp_path).await;
+            return Err(UpdaterError::Persistence(format!(
+                "failed to commit session file: {e}"
+            )));
+        }
+        sync_dir(&self.dir).await;
         Ok(())
     }
 
     async fn load(&self, session_id: &SessionId) -> Result<Option<PersistedUpdateSession>> {
         let path = self.session_path(session_id)?;
-        if !tokio::fs::try_exists(&path).await.unwrap_or(false) {
-            return Ok(None);
+        let meta = match tokio::fs::symlink_metadata(&path).await {
+            Ok(m) => m,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => {
+                return Err(UpdaterError::Persistence(format!(
+                    "failed to stat session file: {e}"
+                )));
+            }
+        };
+        if meta.file_type().is_symlink() || !meta.file_type().is_file() {
+            return Err(UpdaterError::Persistence(
+                "refusing to read symlinked or non-regular session file".to_owned(),
+            ));
         }
-        let meta = tokio::fs::metadata(&path)
-            .await
-            .map_err(|e| UpdaterError::Persistence(format!("failed to stat session file: {e}")))?;
         if meta.len() > MAX_SESSION_FILE_BYTES {
             return Err(UpdaterError::Persistence(format!(
                 "session file exceeds maximum allowed size ({} bytes)",
@@ -351,14 +439,28 @@ impl SessionStore for FileSessionStore {
         let raw = tokio::fs::read(&path)
             .await
             .map_err(|e| UpdaterError::Persistence(format!("failed to read session file: {e}")))?;
+        reject_duplicate_json_keys(&raw)
+            .map_err(|_| UpdaterError::Persistence("corrupt session JSON: duplicate keys".to_owned()))?;
         let session: PersistedUpdateSession = serde_json::from_slice(&raw)
             .map_err(|e| UpdaterError::Persistence(format!("corrupt session JSON: {e}")))?;
         Ok(Some(session))
     }
 
     async fn list(&self) -> Result<Vec<LoadedSessionEntry>> {
-        if !tokio::fs::try_exists(&self.dir).await.unwrap_or(false) {
-            return Ok(Vec::new());
+        match tokio::fs::symlink_metadata(&self.dir).await {
+            Ok(meta) => {
+                if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
+                    return Err(UpdaterError::Persistence(
+                        "session directory must not be a symlink".to_owned(),
+                    ));
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => {
+                return Err(UpdaterError::Persistence(format!(
+                    "failed to stat session dir: {e}"
+                )));
+            }
         }
         let mut entries = tokio::fs::read_dir(&self.dir)
             .await
@@ -370,6 +472,13 @@ impl SessionStore for FileSessionStore {
             .await
             .map_err(|e| UpdaterError::Persistence(format!("failed to iterate session dir: {e}")))?
         {
+            if out.len() >= MAX_SESSION_ENTRIES {
+                tracing::warn!(
+                    limit = MAX_SESSION_ENTRIES,
+                    "session directory entry scan reached safety cap"
+                );
+                break;
+            }
             let path = entry.path();
             let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
                 continue;
@@ -378,7 +487,7 @@ impl SessionStore for FileSessionStore {
                 continue;
             };
             let session_id = SessionId::new(id_str);
-            let meta = match tokio::fs::metadata(&path).await {
+            let meta = match tokio::fs::symlink_metadata(&path).await {
                 Ok(m) => m,
                 Err(e) => {
                     out.push(LoadedSessionEntry::Corrupt {
@@ -388,6 +497,13 @@ impl SessionStore for FileSessionStore {
                     continue;
                 }
             };
+            if meta.file_type().is_symlink() || !meta.file_type().is_file() {
+                out.push(LoadedSessionEntry::Corrupt {
+                    session_id,
+                    reason: "session entry is a symlink or non-regular file".to_owned(),
+                });
+                continue;
+            }
             if meta.len() > MAX_SESSION_FILE_BYTES {
                 out.push(LoadedSessionEntry::Corrupt {
                     session_id,
@@ -405,6 +521,13 @@ impl SessionStore for FileSessionStore {
                     continue;
                 }
             };
+            if reject_duplicate_json_keys(&raw).is_err() {
+                out.push(LoadedSessionEntry::Corrupt {
+                    session_id,
+                    reason: "corrupt session JSON: duplicate keys rejected".to_owned(),
+                });
+                continue;
+            }
             match serde_json::from_slice::<PersistedUpdateSession>(&raw) {
                 Ok(session) => out.push(LoadedSessionEntry::Valid(Box::new(session))),
                 Err(e) => out.push(LoadedSessionEntry::Corrupt {
@@ -419,11 +542,22 @@ impl SessionStore for FileSessionStore {
 
     async fn delete(&self, session_id: &SessionId) -> Result<()> {
         let path = self.session_path(session_id)?;
-        match tokio::fs::remove_file(&path).await {
-            Ok(()) => Ok(()),
+        match tokio::fs::symlink_metadata(&path).await {
+            Ok(meta) if meta.file_type().is_symlink() => {
+                // Remove the symlink entry itself without following it.
+                let _ = tokio::fs::remove_file(&path).await;
+                Ok(())
+            }
+            Ok(_) => match tokio::fs::remove_file(&path).await {
+                Ok(()) => Ok(()),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                Err(e) => Err(UpdaterError::Persistence(format!(
+                    "failed to delete session file: {e}"
+                ))),
+            },
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
             Err(e) => Err(UpdaterError::Persistence(format!(
-                "failed to delete session file: {e}"
+                "failed to stat session file: {e}"
             ))),
         }
     }

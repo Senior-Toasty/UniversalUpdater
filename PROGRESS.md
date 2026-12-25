@@ -1,7 +1,7 @@
 # Progress
 
 ## Overall status
-<badge>Phase 8 (Additional Release Providers) — Implemented & statically validated; Rust/CI runtime verification pending toolchain hosts</badge>
+<badge>Phase 9 (Advanced Security & Reliability) — Implemented & statically audited; Rust/audit/CI verification pending toolchain hosts</badge>
 
 ## Completed
 - [x] **Phase 0**: Project governance, architecture direction, licensing boundary documentation.
@@ -53,8 +53,15 @@
   - Added additive provider-switching helpers (`list_providers`, `select_default_provider`, `list_releases`, `fetch_release_metadata`) to `Updater` and `UpdateOrchestrator`, re-exported all new types at crate root.
   - Added `crates/universal-updater-core/tests/providers_phase8.rs` (4 integration/security test suites) and `docs/PROVIDERS.md`; updated `docs/API_AND_INTEGRATION.md`, `PROGRESS.md`, `HANDOFF.md`, and `README.md`.
 
+- [x] **Phase 9 (Advanced Security & Reliability)** *(implemented & statically audited; Rust compilation, `security_phase9.rs`, `cargo audit`/`cargo deny`, Android Gradle, and Swift tests require toolchain hosts)*:
+  - **Crypto & manifest hardening** (`src/security.rs`, `src/manifest.rs`, `src/version.rs`, `src/policy.rs`): `verify_strict` Ed25519 verification, `TrustedKeyStore` weak-key rejection + expiry + permanent ID/raw-key revocation tombstones, streaming `reject_duplicate_json_keys` (including Unicode escapes, nesting cap `64`, trailing data), `validate_identifier`, BiDi/control/length limits, `checked_add_signed` clock-skew math, fail-closed equal-sequence anti-replay, policy resource caps (`MAX_RETRIES_LIMIT = 10`, `MAX_RETRY_DELAY = 300s`, `MAX_CLOCK_SKEW = 86400s`).
+  - **Network, storage & session hardening** (`src/provider/{http,gitlab,generic_https}.rs`, `src/download/{mod,http,storage,integrity}.rs`, `src/session.rs`): TLS 1.2+ and `https_only` enforcement, `UrlPolicy` host allowlist + cloud-metadata/link-local/unspecified IP blocking, expanded `FORBIDDEN_AUTH_HEADERS`, `MAX_RETRY_AFTER_SECS = 3600`, unexpected `206` rejection, `MAX_TRACKED_DOWNLOADS = 256` with terminal eviction, `symlink_metadata` / non-regular rejection everywhere, `0o700`/`0o600`/`0o644` permissions + `create_new(true)` + dir fsync, unique quarantine filenames, `MAX_SESSION_ENTRIES = 1024`, duplicate-key rejection on session load/list.
+  - **Recovery & diagnostics** (`src/orchestrator.rs`, `src/security.rs`, `src/platform.rs`): fixed anti-replay recovery bypass via `merge_anti_replay`, deterministic `restorable_rank` selection, cleared stale `active_manifest` on check fallback, `sanitize_diagnostic_text` (ANSI/control/BiDi strip + multi-token redaction), UTF-8-safe `contains_token`.
+  - **Platform adapter hardening**: redacted `Debug` on JNI/Flutter/Apple GitHub provider config DTOs; clamped bridge `event_queue_capacity` (`1..=4096`) and `max_concurrent_downloads` (`1..=8`); symlink-safe atomic `write_unit_file_atomic` in `linux.rs`; tightened `AndroidStorage.stageVerifiedArtifact`; fail-closed certificate check in `ApkInstaller.beginInstallation`; explicit symlink/regular-file checks in `ApplePlatformAdapter.validateMacOSArtifactFile`.
+  - **Tests & docs**: added `crates/universal-updater-core/tests/security_phase9.rs`, `docs/SECURITY.md` (threat model, security-control matrix, key lifecycle, defaults, platform limitations, dependency audit), and updated `docs/MANIFEST_SPEC.md`, `PROGRESS.md`, `HANDOFF.md`, and `README.md`.
+
 ## Not yet implemented / pending verification
-- [ ] Run CI matrix (`rust-core` including `providers_phase8.rs`, `desktop-windows-and-linux`, `apple-xcframework-and-swift`, `android-jni-build`, `android-library`) on hosts with Rust/Xcode/Android SDK installed (current container has no `rustc`/`cargo`/`swift`/`xcodebuild`).
+- [ ] Run CI matrix (`rust-core` including `security_phase9.rs` & `providers_phase8.rs`, `desktop-windows-and-linux`, `apple-xcframework-and-swift`, `android-jni-build`, `android-library`) and `cargo audit` / `cargo deny` on hosts with Rust/Xcode/Android SDK installed (current container has no `rustc`/`cargo`/`swift`/`xcodebuild`/`cargo-audit`/`cargo-deny`).
 - [ ] Finish Phase 5 `flutter/universal_updater/` Dart package, native platform plugin adapters, optional widgets, tests, and `docs/FLUTTER_INTEGRATION.md`.
 - [ ] Verify native Windows runtime behavior (Task Scheduler, Toast notifications, Explorer reveal, WOW64 detection) on a physical/CI Windows 10/11 host.
 - [ ] Verify native Linux graphical session behavior (`systemd --user`, `notify-send`, `xdg-open`, package-manager handoff prompts) on Ubuntu/Fedora/Arch desktop hosts.

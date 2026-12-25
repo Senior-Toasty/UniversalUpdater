@@ -19,7 +19,7 @@ pub struct FlutterTrustedKey {
 }
 
 /// Optional GitHub Releases provider configuration.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FlutterGitHubProviderConfig {
     /// Provider identifier (defaults to `"github"`).
     #[serde(default = "default_github_id")]
@@ -32,6 +32,21 @@ pub struct FlutterGitHubProviderConfig {
     pub api_base_url: Option<String>,
     /// Optional bearer token (never leaked cross-origin to download CDNs).
     pub access_token: Option<String>,
+}
+
+impl std::fmt::Debug for FlutterGitHubProviderConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FlutterGitHubProviderConfig")
+            .field("id", &self.id)
+            .field("owner", &self.owner)
+            .field("repo", &self.repo)
+            .field("api_base_url", &self.api_base_url)
+            .field(
+                "access_token",
+                &self.access_token.as_ref().map(|_| "[REDACTED]"),
+            )
+            .finish()
+    }
 }
 
 fn default_github_id() -> String {

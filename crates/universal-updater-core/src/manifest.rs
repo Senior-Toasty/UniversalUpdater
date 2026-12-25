@@ -9,17 +9,23 @@
 //! downloads, or anti-replay state updates.
 
 use chrono::{DateTime, Utc};
-use ed25519_dalek::{Signature, Verifier};
+use ed25519_dalek::Signature;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Result, UpdaterError};
 use crate::platform::{Architecture, Platform, PlatformTarget};
 use crate::policy::{ReleaseChannel, UpdatePolicy};
-use crate::security::{TrustedKeyStore, UrlPolicy, decode_hex_fixed, sanitize_asset_filename};
+use crate::security::{
+    TrustedKeyStore, UrlPolicy, decode_hex_fixed, is_bidi_control, reject_duplicate_json_keys,
+    sanitize_asset_filename, sanitize_diagnostic_text, validate_identifier,
+};
 use crate::version::Version;
 
 /// Current supported manifest schema version.
 pub const MANIFEST_SCHEMA_VERSION: u32 = 1;
+
+/// Maximum length in bytes allowed for optional signed `release_notes`.
+pub const MAX_RELEASE_NOTES_LEN: usize = 64 * 1024;
 
 /// Domain-separation prefix included at the start of every canonical signing payload.
 const SIGNING_DOMAIN_SEPARATOR: &[u8] = b"UNIVERSALUPDATER-MANIFEST-V1\0";
@@ -140,7 +146,8 @@ pub struct SignedManifest {
 }
 
 impl SignedManifest {
-    /// Parses a signed manifest from JSON bytes while enforcing a maximum payload size.
+    /// Parses a signed manifest from JSON bytes while enforcing a maximum payload size
+    /// and rejecting duplicate object keys at any nesting level.
     pub fn from_json_bounded(raw: &[u8], max_bytes: u64) -> Result<Self> {
         if raw.len() as u64 > max_bytes {
             return Err(UpdaterError::SizeLimitExceeded {
@@ -148,6 +155,7 @@ impl SignedManifest {
                 limit: max_bytes,
             });
         }
+        reject_duplicate_json_keys(raw)?;
         serde_json::from_slice(raw)
             .map_err(|e| UpdaterError::InvalidManifest(format!("JSON parse error: {e}")))
     }
@@ -271,10 +279,9 @@ pub fn verify_manifest(
 ) -> Result<VerifiedManifest> {
     let payload = &manifest.payload;
 
-    // Step 1: Verify signing key trust and Ed25519 signature BEFORE trusting any content.
-    let verifying_key = key_store
-        .get(&payload.key_id)
-        .ok_or_else(|| UpdaterError::UntrustedKey(payload.key_id.clone()))?;
+    // Step 1: Verify signing key trust (revocation + expiry) and strict Ed25519 signature
+    // BEFORE trusting any content.
+    let verifying_key = key_store.get_at(&payload.key_id, now)?;
 
     let sig_bytes =
         decode_hex_fixed::<64>(&manifest.signature).map_err(|_| UpdaterError::InvalidSignature)?;
@@ -282,7 +289,7 @@ pub fn verify_manifest(
     let canonical = payload.canonical_signing_bytes();
 
     verifying_key
-        .verify(&canonical, &signature)
+        .verify_strict(&canonical, &signature)
         .map_err(|_| UpdaterError::InvalidSignature)?;
 
     // Step 2: Schema and structural invariants.
@@ -292,10 +299,22 @@ pub fn verify_manifest(
             payload.schema_version
         )));
     }
-    if payload.app_id.trim().is_empty() {
-        return Err(UpdaterError::InvalidManifest(
-            "app_id must not be empty".to_owned(),
-        ));
+    validate_identifier(&payload.key_id, "key_id")?;
+    validate_identifier(&payload.app_id, "app_id")?;
+    if let Some(ref notes) = payload.release_notes {
+        if notes.len() > MAX_RELEASE_NOTES_LEN {
+            return Err(UpdaterError::InvalidManifest(format!(
+                "release_notes exceeds {MAX_RELEASE_NOTES_LEN} bytes"
+            )));
+        }
+        if notes
+            .chars()
+            .any(|c| (c.is_control() && !matches!(c, '\n' | '\r' | '\t')) || is_bidi_control(c))
+        {
+            return Err(UpdaterError::InvalidManifest(
+                "release_notes contains forbidden control or bidi override characters".to_owned(),
+            ));
+        }
     }
     if payload.expires_at <= payload.published_at {
         return Err(UpdaterError::InvalidManifest(
@@ -309,9 +328,13 @@ pub fn verify_manifest(
             expires_at: payload.expires_at.to_rfc3339(),
         });
     }
-    let skew = chrono::Duration::from_std(expectation.policy.max_clock_skew)
-        .unwrap_or_else(|_| chrono::Duration::seconds(300));
-    if payload.published_at > now + skew {
+    let skew = chrono::Duration::from_std(expectation.policy.max_clock_skew).map_err(|_| {
+        UpdaterError::InvalidConfig("max_clock_skew exceeds supported range".to_owned())
+    })?;
+    let max_published_at = now
+        .checked_add_signed(skew)
+        .ok_or_else(|| UpdaterError::InvalidConfig("max_clock_skew overflows UTC range".to_owned()))?;
+    if payload.published_at > max_published_at {
         return Err(UpdaterError::ManifestNotYetValid {
             published_at: payload.published_at.to_rfc3339(),
         });
@@ -321,7 +344,8 @@ pub fn verify_manifest(
     if payload.app_id != expectation.app_id {
         return Err(UpdaterError::ManifestScopeMismatch(format!(
             "app_id '{}' does not match expected '{}'",
-            payload.app_id, expectation.app_id
+            sanitize_diagnostic_text(&payload.app_id, 128),
+            sanitize_diagnostic_text(expectation.app_id, 128)
         )));
     }
     if payload.platform != expectation.target.platform {
@@ -388,18 +412,19 @@ pub fn verify_manifest(
     }
     if payload.sequence == anti_replay.last_verified_sequence {
         // Re-evaluating the exact same verified manifest is idempotent;
-        // substituting a different version or digest with the same sequence is rejected.
-        let version_mismatch = anti_replay
+        // substituting different metadata or having incomplete anti-replay state
+        // when sequence > 0 fails closed.
+        let version_matches = anti_replay
             .last_verified_version
             .as_ref()
-            .is_some_and(|v| v != &payload.version);
-        let hash_mismatch = anti_replay
+            .is_some_and(|v| v == &payload.version);
+        let hash_matches = anti_replay
             .last_verified_sha256
             .as_ref()
-            .is_some_and(|h| h != &payload.sha256);
-        if version_mismatch || hash_mismatch {
+            .is_some_and(|h| h == &payload.sha256);
+        if !version_matches || !hash_matches {
             return Err(UpdaterError::ReplayDetected(format!(
-                "sequence {} reused with modified release metadata",
+                "sequence {} reused with modified or unverifiable release metadata",
                 payload.sequence
             )));
         }

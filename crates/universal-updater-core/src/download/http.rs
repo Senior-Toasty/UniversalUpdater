@@ -6,7 +6,7 @@ use reqwest::header::{
 use url::Url;
 
 use crate::error::{Result, UpdaterError};
-use crate::security::UrlPolicy;
+use crate::security::{UrlPolicy, sanitize_diagnostic_text};
 
 /// Validated HTTP `Content-Range` response descriptor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,8 +32,12 @@ pub(crate) fn validate_content_range(
             UpdaterError::Network("206 Partial Content missing Content-Range header".to_owned())
         })?;
 
-    let parsed = parse_content_range(raw)
-        .ok_or_else(|| UpdaterError::Network(format!("malformed Content-Range header: '{raw}'")))?;
+    let parsed = parse_content_range(raw).ok_or_else(|| {
+        UpdaterError::Network(format!(
+            "malformed Content-Range header: '{}'",
+            sanitize_diagnostic_text(raw, 64)
+        ))
+    })?;
 
     if parsed.start != expected_start {
         return Err(UpdaterError::Network(format!(

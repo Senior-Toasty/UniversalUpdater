@@ -44,9 +44,14 @@ pub async fn verify_file_integrity(
     // Validate expected digest format before touching the file.
     verify_sha256_hex(expected_sha256, expected_sha256)?;
 
-    let meta = tokio::fs::metadata(path)
+    let meta = tokio::fs::symlink_metadata(path)
         .await
         .map_err(|e| UpdaterError::from_io(e, expected_size.unwrap_or(0)))?;
+    if meta.file_type().is_symlink() || !meta.file_type().is_file() {
+        return Err(UpdaterError::UnsafeFilename(
+            "refusing to verify symlink or non-regular file".to_owned(),
+        ));
+    }
 
     if let Some(exp_size) = expected_size
         && meta.len() != exp_size

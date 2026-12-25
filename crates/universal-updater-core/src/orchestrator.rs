@@ -27,7 +27,9 @@ use crate::manifest::{
 use crate::platform::PlatformTarget;
 use crate::policy::{NetworkFailurePolicy, ReleaseChannel, UpdateEligibility, UpdatePolicy};
 use crate::provider::{ReleaseInfo, ReleaseQuery, UpdateProvider};
-use crate::security::{TrustedKeyStore, UrlPolicy, sanitize_asset_filename};
+use crate::security::{
+    TrustedKeyStore, UrlPolicy, sanitize_asset_filename, sanitize_diagnostic_text,
+};
 use crate::session::{
     CleanupReport, FileSessionStore, LoadedSessionEntry, PersistedArtifactRecord,
     PersistedErrorRecord, PersistedUpdateSession, RecoveryOutcome, SESSION_SCHEMA_VERSION,
@@ -1073,7 +1075,8 @@ impl UpdateOrchestrator {
     ) -> Result<()> {
         self.ensure_session_matches(session_id).await?;
         let now = Utc::now();
-        let err = UpdaterError::PreconditionFailed(reason.into());
+        let safe_reason = sanitize_diagnostic_text(&reason.into(), 256);
+        let err = UpdaterError::PreconditionFailed(safe_reason);
         self.fail_and_persist(session_id, &err, now).await;
         Ok(())
     }
@@ -1135,7 +1138,26 @@ impl UpdateOrchestrator {
                         continue;
                     }
 
-                    // Re-verify manifest whenever present.
+                    // Re-verify manifest against the highest watermark between orchestrator
+                    // state and session state so stale/tampered session watermarks cannot
+                    // bypass anti-replay protection.
+                    let current_watermark = self.anti_replay.read().await.clone();
+                    let effective_anti_replay =
+                        match merge_anti_replay(&current_watermark, &session.anti_replay) {
+                            Ok(merged) => merged,
+                            Err(err) => {
+                                let _ = self.session_store.delete(&session.session_id).await;
+                                outcomes.push(RecoveryOutcome {
+                                    session_id: session.session_id,
+                                    restored_state: UpdateState::Failed,
+                                    verified_artifact: None,
+                                    discarded: true,
+                                    reason: format!("anti-replay watermark conflict: {err}"),
+                                });
+                                continue;
+                            }
+                        };
+
                     let re_verified_manifest = match session.signed_manifest_json.as_deref() {
                         Some(raw_json) => {
                             let keys = self.trusted_keys.read().await;
@@ -1149,7 +1171,7 @@ impl UpdateOrchestrator {
                                 raw_json.as_bytes(),
                                 &keys,
                                 &expectation,
-                                &session.anti_replay,
+                                &effective_anti_replay,
                                 &self.url_policy,
                                 now,
                             ) {
@@ -1236,12 +1258,13 @@ impl UpdateOrchestrator {
                                         reason: "manifest and on-disk artifact re-verified"
                                             .to_owned(),
                                     });
-                                    best_restorable = Some((
+                                    consider_restorable(
+                                        &mut best_restorable,
                                         session,
                                         re_verified_manifest,
                                         Some(artifact),
                                         restored_state,
-                                    ));
+                                    );
                                 }
                                 Err(err) => {
                                     let _ = self.session_store.delete(&session.session_id).await;
@@ -1292,7 +1315,13 @@ impl UpdateOrchestrator {
                                     "manifest re-verified; ready to restart download".to_owned()
                                 },
                             });
-                            best_restorable = Some((session, Some(vm), None, restored_state));
+                            consider_restorable(
+                                &mut best_restorable,
+                                session,
+                                Some(vm),
+                                None,
+                                restored_state,
+                            );
                         }
                         UpdateState::UpdateAvailable => {
                             let Some(vm) = re_verified_manifest.clone() else {
@@ -1314,8 +1343,13 @@ impl UpdateOrchestrator {
                                 discarded: false,
                                 reason: "available update manifest re-verified".to_owned(),
                             });
-                            best_restorable =
-                                Some((session, Some(vm), None, UpdateState::UpdateAvailable));
+                            consider_restorable(
+                                &mut best_restorable,
+                                session,
+                                Some(vm),
+                                None,
+                                UpdateState::UpdateAvailable,
+                            );
                         }
                         UpdateState::Idle
                         | UpdateState::Checking
@@ -1690,6 +1724,9 @@ impl UpdateOrchestrator {
             } else {
                 UpdateState::UpToDate
             };
+            // Clear any prior verified manifest so fallback metadata cannot remain
+            // paired with a stale manifest from an earlier check.
+            *self.active_manifest.write().await = None;
             self.transition_to(target_state).await?;
             self.emit(
                 Some(session_id.clone()),
@@ -1845,6 +1882,9 @@ impl UpdateOrchestrator {
     ) {
         let ttl = chrono::Duration::from_std(self.session_ttl)
             .unwrap_or_else(|_| chrono::Duration::days(7));
+        let expires_at = now
+            .checked_add_signed(ttl)
+            .unwrap_or_else(|| now + chrono::Duration::days(7));
         *self.verified_artifact.write().await = None;
         *self.session_ctx.write().await = Some(SessionContext {
             session_id,
@@ -1860,7 +1900,7 @@ impl UpdateOrchestrator {
             last_error: None,
             created_at: now,
             updated_at: now,
-            expires_at: now + ttl,
+            expires_at,
         });
     }
 
@@ -1922,7 +1962,7 @@ impl UpdateOrchestrator {
         let _ = self.state_machine.lock().await.fail(err);
         let err_record = PersistedErrorRecord {
             kind: error_kind_label(err.kind()).to_owned(),
-            message: err.to_string(),
+            message: sanitize_diagnostic_text(&err.to_string(), 512),
             retryable: err.is_retryable(),
         };
         self.update_session_ctx(|ctx| {
@@ -1957,6 +1997,92 @@ fn eligibility_reason(e: &UpdateEligibility) -> &'static str {
         UpdateEligibility::Skipped => "skipped",
         UpdateEligibility::Snoozed { .. } => "snoozed",
         UpdateEligibility::Muted => "muted",
+    }
+}
+
+fn merge_anti_replay(
+    current: &AntiReplayState,
+    persisted: &AntiReplayState,
+) -> Result<AntiReplayState> {
+    if current.last_verified_sequence > persisted.last_verified_sequence {
+        return Ok(current.clone());
+    }
+    if persisted.last_verified_sequence > current.last_verified_sequence {
+        return Ok(persisted.clone());
+    }
+    // Sequences are equal. If non-zero, metadata must agree (fail closed on conflict).
+    if current.last_verified_sequence > 0 {
+        let ver_conflict = current.last_verified_version.is_some()
+            && persisted.last_verified_version.is_some()
+            && current.last_verified_version != persisted.last_verified_version;
+        let hash_conflict = current.last_verified_sha256.is_some()
+            && persisted.last_verified_sha256.is_some()
+            && current.last_verified_sha256 != persisted.last_verified_sha256;
+        if ver_conflict || hash_conflict {
+            return Err(UpdaterError::ReplayDetected(format!(
+                "sequence {} conflicts with persisted anti-replay state",
+                current.last_verified_sequence
+            )));
+        }
+        return Ok(AntiReplayState {
+            last_verified_sequence: current.last_verified_sequence,
+            last_verified_version: current
+                .last_verified_version
+                .clone()
+                .or_else(|| persisted.last_verified_version.clone()),
+            last_verified_sha256: current
+                .last_verified_sha256
+                .clone()
+                .or_else(|| persisted.last_verified_sha256.clone()),
+        });
+    }
+    Ok(current.clone())
+}
+
+fn restorable_rank(
+    session: &PersistedUpdateSession,
+    manifest: Option<&VerifiedManifest>,
+    state: UpdateState,
+) -> (u8, u64, DateTime<Utc>, String) {
+    let priority = match state {
+        UpdateState::InstallationPending => 4,
+        UpdateState::ReadyForInstallation => 3,
+        UpdateState::DownloadPaused => 2,
+        UpdateState::UpdateAvailable => 1,
+        _ => 0,
+    };
+    let seq = manifest.map_or(0, |m| m.payload().sequence);
+    (
+        priority,
+        seq,
+        session.updated_at,
+        session.session_id.as_str().to_owned(),
+    )
+}
+
+type RestorableCandidate = (
+    PersistedUpdateSession,
+    Option<VerifiedManifest>,
+    Option<VerifiedUpdateArtifact>,
+    UpdateState,
+);
+
+fn consider_restorable(
+    best: &mut Option<RestorableCandidate>,
+    session: PersistedUpdateSession,
+    manifest: Option<VerifiedManifest>,
+    artifact: Option<VerifiedUpdateArtifact>,
+    state: UpdateState,
+) {
+    let candidate_rank = restorable_rank(&session, manifest.as_ref(), state);
+    let replace = match best {
+        None => true,
+        Some((cur_s, cur_m, _, cur_state)) => {
+            candidate_rank > restorable_rank(cur_s, cur_m.as_ref(), *cur_state)
+        }
+    };
+    if replace {
+        *best = Some((session, manifest, artifact, state));
     }
 }
 

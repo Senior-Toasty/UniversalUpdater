@@ -11,7 +11,9 @@ use crate::error::{Result, UpdaterError};
 use crate::platform::{PlatformTarget, select_asset_for_target};
 use crate::policy::RetryPolicy;
 use crate::provider::{ReleaseAsset, ReleaseInfo};
-use crate::security::{UrlPolicy, is_same_origin, sanitize_asset_filename};
+use crate::security::{
+    UrlPolicy, is_same_origin, sanitize_asset_filename, sanitize_diagnostic_text,
+};
 use crate::version::Version;
 
 /// Runtime authentication credentials supplied to a release provider.
@@ -52,6 +54,8 @@ impl fmt::Debug for ProviderAuth {
     }
 }
 
+const MAX_RETRY_AFTER_SECS: u64 = 3600;
+
 const FORBIDDEN_AUTH_HEADERS: &[&str] = &[
     "host",
     "content-length",
@@ -59,6 +63,12 @@ const FORBIDDEN_AUTH_HEADERS: &[&str] = &[
     "connection",
     "accept-encoding",
     "user-agent",
+    "proxy-authorization",
+    "cookie",
+    "content-type",
+    "accept",
+    "range",
+    "if-range",
 ];
 
 impl ProviderAuth {
@@ -188,8 +198,12 @@ impl ProviderHttpClient {
         }
         // Handle redirects manually so custom auth headers (PRIVATE-TOKEN, X-Api-Key)
         // are guaranteed to be stripped on any cross-origin redirect hop.
+        let connect_timeout = timeout.min(Duration::from_secs(15));
         let client = reqwest::Client::builder()
+            .connect_timeout(connect_timeout)
             .timeout(timeout)
+            .min_tls_version(reqwest::tls::Version::TLS_1_2)
+            .https_only(url_policy.is_https_only())
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|e| {
@@ -251,6 +265,11 @@ impl ProviderHttpClient {
         accept: &str,
         max_bytes: u64,
     ) -> Result<HttpBytesResponse> {
+        if max_bytes == 0 {
+            return Err(UpdaterError::InvalidConfig(
+                "max_bytes must be greater than zero".to_owned(),
+            ));
+        }
         let mut current = url.clone();
         self.url_policy.validate_parsed(&current)?;
 
@@ -395,7 +414,7 @@ pub(crate) fn sanitize_and_collect_assets(
         if sanitize_asset_filename(&asset.name).is_err() {
             tracing::warn!(
                 provider = provider_label,
-                asset = %asset.name,
+                asset = %sanitize_diagnostic_text(&asset.name, 128),
                 "skipping asset with unsafe filename"
             );
             continue;
@@ -403,7 +422,7 @@ pub(crate) fn sanitize_and_collect_assets(
         if url_policy.validate_url(&asset.download_url).is_err() {
             tracing::warn!(
                 provider = provider_label,
-                asset = %asset.name,
+                asset = %sanitize_diagnostic_text(&asset.name, 128),
                 "skipping asset with invalid download URL"
             );
             continue;
@@ -505,16 +524,17 @@ pub(crate) fn parse_retry_after(headers: &HeaderMap) -> Option<Duration> {
         && let Ok(reset_epoch) = reset_str.trim().parse::<u64>()
         && let Ok(now_epoch) = SystemTime::now().duration_since(UNIX_EPOCH)
     {
-        return Some(Duration::from_secs(
-            reset_epoch.saturating_sub(now_epoch.as_secs()),
-        ));
+        let secs = reset_epoch
+            .saturating_sub(now_epoch.as_secs())
+            .min(MAX_RETRY_AFTER_SECS);
+        return Some(Duration::from_secs(secs));
     }
     None
 }
 
 fn parse_retry_after_value(value: &HeaderValue) -> Option<Duration> {
     let s = value.to_str().ok()?.trim();
-    let secs = s.parse::<u64>().ok()?;
+    let secs = s.parse::<u64>().ok()?.min(MAX_RETRY_AFTER_SECS);
     Some(Duration::from_secs(secs))
 }
 

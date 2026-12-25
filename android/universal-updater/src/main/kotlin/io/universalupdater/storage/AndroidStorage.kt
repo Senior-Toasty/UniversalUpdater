@@ -83,10 +83,43 @@ class AndroidStorage(private val context: Context) {
 
     /** Copies a verified artifact into [verifiedDir] so FileProvider never exposes temp/session files. */
     fun stageVerifiedArtifact(source: File, safeFilename: String): File {
-        require(!safeFilename.contains('/') && !safeFilename.contains('\\') && !safeFilename.contains("..")) {
-            "unsafe verified artifact filename: $safeFilename"
+        require(safeFilename.isNotEmpty() && safeFilename.length <= 255) {
+            "unsafe verified artifact filename length"
         }
+        require(!safeFilename.startsWith('-') && !safeFilename.contains("..")) {
+            "unsafe verified artifact filename"
+        }
+        require(
+            !safeFilename.contains('/') &&
+                !safeFilename.contains('\\') &&
+                safeFilename.none { ch ->
+                    ch == '\u0000' ||
+                        ch.isISOControl() ||
+                        ch in "<>:\"|?*" ||
+                        ch in '\u202A'..'\u202E' ||
+                        ch in '\u2066'..'\u2069' ||
+                        ch == '\u200E' ||
+                        ch == '\u200F' ||
+                        ch == '\u061C'
+                },
+        ) {
+            "unsafe verified artifact filename"
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            require(!java.nio.file.Files.isSymbolicLink(source.toPath())) {
+                "refusing to stage symlinked artifact"
+            }
+        }
+        val verifiedCanonical = verifiedDir.canonicalPath + File.separator
         val dest = File(verifiedDir, safeFilename)
+        require(dest.canonicalPath.startsWith(verifiedCanonical)) {
+            "verified artifact destination escaped verified directory"
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && java.nio.file.Files.exists(dest.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            require(!java.nio.file.Files.isSymbolicLink(dest.toPath())) {
+                "refusing to overwrite symlinked staged artifact"
+            }
+        }
         if (source.canonicalPath != dest.canonicalPath) {
             source.copyTo(dest, overwrite = true)
             dest.setExecutable(false, false)

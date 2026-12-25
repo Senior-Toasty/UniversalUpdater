@@ -21,7 +21,7 @@ use crate::provider::{
     DEFAULT_USER_AGENT, ProviderCapabilities, ReleaseAsset, ReleaseInfo, ReleaseQuery,
     UpdateProvider,
 };
-use crate::security::UrlPolicy;
+use crate::security::{UrlPolicy, sanitize_diagnostic_text};
 use crate::version::Version;
 
 /// Default GitLab.com REST API v4 base URL.
@@ -165,11 +165,14 @@ impl GitLabReleasesProvider {
     pub fn new(config: GitLabReleasesConfig) -> Result<Self> {
         let project = config.project.trim();
         if project.is_empty()
+            || project.starts_with('/')
+            || project.ends_with('/')
+            || project.contains("//")
             || project.contains("..")
             || project.contains('\\')
             || project.contains('?')
             || project.contains('#')
-            || project.bytes().any(|b| b < 0x20 || b == 0x7f)
+            || project.chars().any(|c| c.is_control())
         {
             return Err(UpdaterError::InvalidConfig(
                 "invalid GitLab project ID or path".to_owned(),
@@ -328,11 +331,17 @@ fn parse_gitlab_releases_json_with_id(
     let mut out = Vec::with_capacity(dtos.len());
     for dto in dtos {
         let Ok(version) = Version::parse_tag(&dto.tag_name) else {
-            tracing::warn!(tag = %dto.tag_name, "skipping GitLab release with invalid version tag");
+            tracing::warn!(
+                tag = %sanitize_diagnostic_text(&dto.tag_name, 64),
+                "skipping GitLab release with invalid version tag"
+            );
             continue;
         };
         let Some(published_at) = dto.released_at.or(dto.created_at) else {
-            tracing::warn!(tag = %dto.tag_name, "skipping GitLab release missing timestamp");
+            tracing::warn!(
+                tag = %sanitize_diagnostic_text(&dto.tag_name, 64),
+                "skipping GitLab release missing timestamp"
+            );
             continue;
         };
 

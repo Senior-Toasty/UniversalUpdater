@@ -368,7 +368,11 @@ fn contains_token(haystack: &str, needle: &str) -> bool {
         if before_ok && after_ok {
             return true;
         }
-        start = abs_start + 1;
+        let step = haystack[abs_start..]
+            .chars()
+            .next()
+            .map_or(1, char::len_utf8);
+        start = abs_start + step;
     }
     false
 }

@@ -18,7 +18,7 @@ pub struct TrustedKeyEntryDto {
 }
 
 /// Optional GitHub Releases provider configuration passed from Kotlin.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct GitHubProviderConfigDto {
     /// Provider identifier (defaults to `"github"`).
     #[serde(default = "default_github_id")]
@@ -31,6 +31,21 @@ pub struct GitHubProviderConfigDto {
     pub api_base_url: Option<String>,
     /// Optional access token (never sent cross-origin to download CDNs).
     pub access_token: Option<String>,
+}
+
+impl std::fmt::Debug for GitHubProviderConfigDto {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GitHubProviderConfigDto")
+            .field("id", &self.id)
+            .field("owner", &self.owner)
+            .field("repo", &self.repo)
+            .field("api_base_url", &self.api_base_url)
+            .field(
+                "access_token",
+                &self.access_token.as_ref().map(|_| "[REDACTED]"),
+            )
+            .finish()
+    }
 }
 
 fn default_github_id() -> String {

@@ -24,6 +24,12 @@ use crate::protocol::{
 /// Default bounded capacity for the polled native event ring buffer.
 pub const DEFAULT_EVENT_BUFFER_CAPACITY: usize = 256;
 
+/// Upper bound enforced on caller-configured event buffer/queue capacity.
+pub const MAX_EVENT_BUFFER_CAPACITY: usize = 4096;
+
+/// Upper bound enforced on caller-configured concurrent download count.
+pub const MAX_CONCURRENT_DOWNLOADS_LIMIT: usize = 8;
+
 /// Opaque handle ID handed to Kotlin as a `jlong`.
 pub type InstanceHandle = i64;
 
@@ -75,9 +81,10 @@ struct EventBuffer {
 
 impl EventBuffer {
     fn new(capacity: usize) -> Self {
+        let clamped = capacity.clamp(1, MAX_EVENT_BUFFER_CAPACITY);
         Self {
-            items: VecDeque::with_capacity(capacity.min(DEFAULT_EVENT_BUFFER_CAPACITY)),
-            capacity: capacity.max(1),
+            items: VecDeque::with_capacity(clamped.min(DEFAULT_EVENT_BUFFER_CAPACITY)),
+            capacity: clamped,
             dropped_total: 0,
         }
     }
@@ -158,7 +165,10 @@ impl NativeUpdaterInstance {
         let dl_config = DownloadConfig {
             url_policy: url_policy.clone(),
             max_asset_size: policy.max_asset_size,
-            max_concurrent_downloads: config.max_concurrent_downloads.unwrap_or(2).max(1),
+            max_concurrent_downloads: config
+                .max_concurrent_downloads
+                .unwrap_or(2)
+                .clamp(1, MAX_CONCURRENT_DOWNLOADS_LIMIT),
             request_timeout: policy.request_timeout,
             read_timeout: policy.download_read_timeout,
             retry_policy: policy.retry_policy.clone(),
@@ -171,7 +181,7 @@ impl NativeUpdaterInstance {
         let capacity = config
             .event_queue_capacity
             .unwrap_or(DEFAULT_EVENT_BUFFER_CAPACITY)
-            .max(1);
+            .clamp(1, MAX_EVENT_BUFFER_CAPACITY);
 
         let mut builder =
             UpdateOrchestrator::builder(&config.app_id, installed, target, &config.download_dir)

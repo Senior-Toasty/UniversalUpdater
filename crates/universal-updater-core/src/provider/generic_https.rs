@@ -402,9 +402,11 @@ fn extract_untrusted_preview_from_manifest(
     provider_id: &str,
     manifest_url: &Url,
 ) -> Result<ReleaseInfo> {
-    let parsed: SignedManifest = serde_json::from_slice(bytes).map_err(|e| {
-        UpdaterError::MalformedResponse(format!("invalid signed manifest JSON: {e}"))
-    })?;
+    let parsed = SignedManifest::from_json_bounded(
+        bytes,
+        crate::policy::DEFAULT_MAX_METADATA_SIZE,
+    )
+    .map_err(|e| UpdaterError::MalformedResponse(format!("invalid signed manifest JSON: {e}")))?;
     let p = parsed.payload;
     let manifest_asset = ReleaseAsset {
         name: "update-manifest.json".to_owned(),

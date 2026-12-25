@@ -18,6 +18,15 @@ pub const DEFAULT_MAX_ASSET_SIZE: u64 = 512 * 1024 * 1024;
 /// Default maximum metadata/API response size (4 MiB).
 pub const DEFAULT_MAX_METADATA_SIZE: u64 = 4 * 1024 * 1024;
 
+/// Maximum permitted value for [`RetryPolicy::max_retries`].
+pub const MAX_RETRIES_LIMIT: u32 = 10;
+
+/// Maximum permitted backoff delay for [`RetryPolicy::max_delay`] (5 minutes).
+pub const MAX_RETRY_DELAY: Duration = Duration::from_secs(5 * 60);
+
+/// Maximum permitted clock skew for manifest `published_at` checks (24 hours).
+pub const MAX_CLOCK_SKEW: Duration = Duration::from_secs(24 * 60 * 60);
+
 /// Release channel controlling which releases are eligible.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -220,6 +229,28 @@ impl UpdatePolicy {
         if self.download_read_timeout.is_zero() {
             return Err(UpdaterError::InvalidConfig(
                 "download_read_timeout must be greater than zero".to_owned(),
+            ));
+        }
+        if self.retry_policy.max_retries > MAX_RETRIES_LIMIT {
+            return Err(UpdaterError::InvalidConfig(format!(
+                "retry_policy.max_retries must not exceed {MAX_RETRIES_LIMIT}"
+            )));
+        }
+        if self.retry_policy.max_delay > MAX_RETRY_DELAY {
+            return Err(UpdaterError::InvalidConfig(format!(
+                "retry_policy.max_delay must not exceed {} seconds",
+                MAX_RETRY_DELAY.as_secs()
+            )));
+        }
+        if self.max_clock_skew > MAX_CLOCK_SKEW {
+            return Err(UpdaterError::InvalidConfig(format!(
+                "max_clock_skew must not exceed {} seconds",
+                MAX_CLOCK_SKEW.as_secs()
+            )));
+        }
+        if chrono::Duration::from_std(self.max_clock_skew).is_err() {
+            return Err(UpdaterError::InvalidConfig(
+                "max_clock_skew exceeds supported chrono range".to_owned(),
             ));
         }
         Ok(())

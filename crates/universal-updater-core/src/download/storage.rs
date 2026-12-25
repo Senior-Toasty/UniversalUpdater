@@ -2,6 +2,7 @@
 //! quarantine handling, and interrupted-download recovery.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -9,7 +10,12 @@ use tokio::io::AsyncWriteExt;
 
 use crate::download::progress::{DownloadId, DownloadStatus};
 use crate::error::{Result, UpdaterError};
-use crate::security::sanitize_asset_filename;
+use crate::security::{sanitize_asset_filename, sanitize_diagnostic_text};
+
+/// Maximum permitted byte size for persisted `.part.meta` JSON sidecars (256 KiB).
+pub const MAX_METADATA_FILE_BYTES: u64 = 256 * 1024;
+
+static UNIQUE_FILE_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 /// Policy controlling behavior when the destination filename already exists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -34,8 +40,8 @@ pub enum IntegrityFailurePolicy {
     /// Delete the invalid temporary or downloaded file immediately.
     #[default]
     Delete,
-    /// Move the invalid file into a `.quarantine` subdirectory with non-executable permissions
-    /// for forensic inspection without placing it at the final artifact path.
+    /// Move the invalid file into a `.quarantine` subdirectory with owner-only non-executable
+    /// permissions for forensic inspection without placing it at the final artifact path.
     Quarantine,
 }
 
@@ -48,7 +54,7 @@ pub trait StorageSpaceChecker: Send + Sync {
 
 /// Persistent metadata describing an in-progress or paused partial download.
 ///
-/// Written atomically via a temporary sibling file and rename so crashes mid-write
+/// Written atomically via a unique temporary sibling file and rename so crashes mid-write
 /// never leave a truncated JSON file behind.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DownloadMetadata {
@@ -106,16 +112,109 @@ pub(crate) fn unique_part_filename(safe_name: &str, download_id: &DownloadId) ->
     format!(".{safe_name}.{safe_id}.part")
 }
 
+/// Verifies that `path`, if it exists, is not a symlink and matches the expected kind.
+pub(crate) async fn ensure_not_symlink(path: &Path) -> Result<()> {
+    match tokio::fs::symlink_metadata(path).await {
+        Ok(meta) if meta.file_type().is_symlink() => Err(UpdaterError::UnsafeFilename(
+            "refusing to operate on symbolic link".to_owned(),
+        )),
+        Ok(_) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(UpdaterError::from_io(e, 0)),
+    }
+}
+
+/// Verifies that `path` exists, is a regular file, and is not a symbolic link.
+/// Returns its metadata.
+pub(crate) async fn require_regular_file(path: &Path) -> Result<std::fs::Metadata> {
+    let meta = tokio::fs::symlink_metadata(path)
+        .await
+        .map_err(|e| UpdaterError::from_io(e, 0))?;
+    if meta.file_type().is_symlink() || !meta.file_type().is_file() {
+        return Err(UpdaterError::UnsafeFilename(
+            "refusing to access symlink or non-regular file".to_owned(),
+        ));
+    }
+    Ok(meta)
+}
+
+/// Ensures `dir` exists, is a real directory (not a symlink), and has restricted `0o700`
+/// permissions on Unix.
+pub(crate) async fn ensure_private_dir(dir: &Path) -> Result<()> {
+    match tokio::fs::symlink_metadata(dir).await {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
+                return Err(UpdaterError::UnsafeFilename(
+                    "refusing to use symlink or non-directory storage path".to_owned(),
+                ));
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            tokio::fs::create_dir_all(dir)
+                .await
+                .map_err(|io_err| UpdaterError::from_io(io_err, 0))?;
+        }
+        Err(e) => return Err(UpdaterError::from_io(e, 0)),
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let perms = std::fs::Permissions::from_mode(0o700);
+        let _ = tokio::fs::set_permissions(dir, perms).await;
+    }
+    Ok(())
+}
+
+/// Creates a brand-new owner-only (`0o600` on Unix) file using `create_new(true)` to
+/// prevent symlink following and temporary file collisions.
+pub(crate) async fn create_private_file_new(path: &Path) -> std::io::Result<tokio::fs::File> {
+    let mut opts = tokio::fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        opts.mode(0o600);
+    }
+    opts.open(path).await
+}
+
+/// Best-effort fsync of a parent directory after atomic rename on Unix so directory
+/// entries survive sudden power loss.
+pub(crate) async fn sync_parent_dir(path: &Path) {
+    #[cfg(unix)]
+    {
+        if let Some(parent) = path.parent()
+            && let Ok(dir_file) = tokio::fs::File::open(parent).await
+        {
+            let _ = dir_file.sync_all().await;
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+    }
+}
+
 /// Resolves the final artifact path according to [`ExistingFilePolicy`].
 ///
-/// Returns `(target_path, already_exists)`.
+/// Rejects symlinks at the target path. Returns `(target_path, already_exists)`.
 pub(crate) async fn resolve_destination_path(
     dir: &Path,
     safe_name: &str,
     policy: ExistingFilePolicy,
 ) -> Result<(PathBuf, bool)> {
     let base_path = dir.join(safe_name);
-    let exists = tokio::fs::try_exists(&base_path).await.unwrap_or(false);
+    let exists = match tokio::fs::symlink_metadata(&base_path).await {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.file_type().is_file() {
+                return Err(UpdaterError::UnsafeFilename(
+                    "destination path must not be a symlink or special file".to_owned(),
+                ));
+            }
+            true
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+        Err(e) => return Err(UpdaterError::from_io(e, 0)),
+    };
 
     if !exists {
         return Ok((base_path, false));
@@ -126,7 +225,8 @@ pub(crate) async fn resolve_destination_path(
             Ok((base_path, true))
         }
         ExistingFilePolicy::Error => Err(UpdaterError::Storage(format!(
-            "destination file '{safe_name}' already exists"
+            "destination file '{}' already exists",
+            sanitize_diagnostic_text(safe_name, 128)
         ))),
         ExistingFilePolicy::RenameUnique => {
             let (stem, ext) = split_filename_ext(safe_name);
@@ -137,15 +237,18 @@ pub(crate) async fn resolve_destination_path(
                 };
                 let sanitized = sanitize_asset_filename(&candidate_name)?;
                 let candidate_path = dir.join(&sanitized);
-                if !tokio::fs::try_exists(&candidate_path)
-                    .await
-                    .unwrap_or(false)
-                {
-                    return Ok((candidate_path, false));
+                match tokio::fs::symlink_metadata(&candidate_path).await {
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                        return Ok((candidate_path, false));
+                    }
+                    Ok(meta) if meta.file_type().is_symlink() => continue,
+                    Ok(_) => continue,
+                    Err(e) => return Err(UpdaterError::from_io(e, 0)),
                 }
             }
             Err(UpdaterError::Storage(format!(
-                "could not allocate unique filename for '{safe_name}'"
+                "could not allocate unique filename for '{}'",
+                sanitize_diagnostic_text(safe_name, 128)
             )))
         }
     }
@@ -158,45 +261,57 @@ fn split_filename_ext(filename: &str) -> (&str, Option<&str>) {
     }
 }
 
-/// Atomically persists [`DownloadMetadata`] using a sibling temporary file + rename.
+/// Atomically persists [`DownloadMetadata`] using a unique owner-only sibling temp file + rename.
 pub(crate) async fn save_metadata_atomic(
     meta_path: &Path,
     metadata: &DownloadMetadata,
 ) -> Result<()> {
+    ensure_not_symlink(meta_path).await?;
     let serialized = serde_json::to_vec_pretty(metadata).map_err(|e| {
         UpdaterError::Storage(format!("failed to serialize download metadata: {e}"))
     })?;
+    if serialized.len() as u64 > MAX_METADATA_FILE_BYTES {
+        return Err(UpdaterError::Storage(
+            "serialized download metadata exceeds size limit".to_owned(),
+        ));
+    }
 
-    let tmp_name = format!(
-        ".{}.tmp",
-        meta_path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("download.meta")
-    );
+    let base_name = meta_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("download.meta");
+    let seq = UNIQUE_FILE_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let tmp_name = format!(".{base_name}.{}.{seq}.tmp", std::process::id());
     let tmp_path = meta_path
         .parent()
         .map_or_else(|| PathBuf::from(&tmp_name), |p| p.join(&tmp_name));
 
-    let mut file = tokio::fs::File::create(&tmp_path)
+    let mut file = create_private_file_new(&tmp_path)
         .await
         .map_err(|e| UpdaterError::from_io(e, serialized.len() as u64))?;
-    file.write_all(&serialized)
-        .await
-        .map_err(|e| UpdaterError::from_io(e, serialized.len() as u64))?;
-    file.sync_all()
-        .await
-        .map_err(|e| UpdaterError::from_io(e, serialized.len() as u64))?;
+    if let Err(e) = file.write_all(&serialized).await {
+        drop(file);
+        let _ = tokio::fs::remove_file(&tmp_path).await;
+        return Err(UpdaterError::from_io(e, serialized.len() as u64));
+    }
+    if let Err(e) = file.sync_all().await {
+        drop(file);
+        let _ = tokio::fs::remove_file(&tmp_path).await;
+        return Err(UpdaterError::from_io(e, serialized.len() as u64));
+    }
     drop(file);
 
-    set_non_executable(&tmp_path).await;
-    tokio::fs::rename(&tmp_path, meta_path)
-        .await
-        .map_err(|e| UpdaterError::from_io(e, serialized.len() as u64))?;
+    set_private_file_mode(&tmp_path).await;
+    if let Err(e) = tokio::fs::rename(&tmp_path, meta_path).await {
+        let _ = tokio::fs::remove_file(&tmp_path).await;
+        return Err(UpdaterError::from_io(e, serialized.len() as u64));
+    }
+    sync_parent_dir(meta_path).await;
     Ok(())
 }
 
-/// Loads persisted partial metadata if valid and matching the requested artifact.
+/// Loads persisted partial metadata if valid, regular (non-symlink), bounded in size,
+/// and matching the requested artifact.
 pub(crate) async fn load_compatible_metadata(
     dir: &Path,
     meta_path: &Path,
@@ -204,6 +319,11 @@ pub(crate) async fn load_compatible_metadata(
     expected_sha256: &str,
     expected_size: Option<u64>,
 ) -> Option<(DownloadMetadata, PathBuf, u64)> {
+    let meta_stat = require_regular_file(meta_path).await.ok()?;
+    if meta_stat.len() > MAX_METADATA_FILE_BYTES {
+        let _ = tokio::fs::remove_file(meta_path).await;
+        return None;
+    }
     let raw = tokio::fs::read(meta_path).await.ok()?;
     let meta: DownloadMetadata = serde_json::from_slice(&raw).ok()?;
 
@@ -211,18 +331,21 @@ pub(crate) async fn load_compatible_metadata(
         || meta.expected_sha256 != expected_sha256
         || meta.expected_size != expected_size
     {
-        // Incompatible stale download: remove old part and metadata.
+        // Incompatible stale download: remove old regular part file and metadata.
         if sanitize_asset_filename(&meta.part_filename).is_ok() {
-            let _ = tokio::fs::remove_file(dir.join(&meta.part_filename)).await;
+            let old_part = dir.join(&meta.part_filename);
+            if require_regular_file(&old_part).await.is_ok() {
+                let _ = tokio::fs::remove_file(old_part).await;
+            }
         }
         let _ = tokio::fs::remove_file(meta_path).await;
         return None;
     }
 
-    // Ensure persisted part_filename cannot escape destination_dir.
+    // Ensure persisted part_filename cannot escape destination_dir or traverse symlinks.
     let safe_part = sanitize_asset_filename(&meta.part_filename).ok()?;
     let part_path = dir.join(&safe_part);
-    let file_meta = tokio::fs::metadata(&part_path).await.ok()?;
+    let file_meta = require_regular_file(&part_path).await.ok()?;
     let bytes_on_disk = file_meta.len();
 
     if let Some(exp) = expected_size
@@ -238,11 +361,21 @@ pub(crate) async fn load_compatible_metadata(
 
 /// Scans `dir` for valid interrupted or paused partial downloads suitable for recovery.
 ///
-/// Corrupt metadata files or records whose `.part` file is missing/unsafe are skipped safely.
+/// Symlinks, oversized metadata files, corrupt metadata files, and records whose `.part`
+/// file is missing/unsafe are skipped safely.
 pub async fn discover_recoverable_downloads(dir: &Path) -> Result<Vec<RecoverableDownload>> {
-    if !tokio::fs::try_exists(dir).await.unwrap_or(false) {
-        return Ok(Vec::new());
+    match tokio::fs::symlink_metadata(dir).await {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
+                return Err(UpdaterError::UnsafeFilename(
+                    "download directory must not be a symlink".to_owned(),
+                ));
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(UpdaterError::from_io(e, 0)),
     }
+
     let mut entries = tokio::fs::read_dir(dir)
         .await
         .map_err(|e| UpdaterError::from_io(e, 0))?;
@@ -260,6 +393,12 @@ pub async fn discover_recoverable_downloads(dir: &Path) -> Result<Vec<Recoverabl
         if !name.ends_with(".part.meta") {
             continue;
         }
+        let Ok(meta_stat) = require_regular_file(&path).await else {
+            continue;
+        };
+        if meta_stat.len() > MAX_METADATA_FILE_BYTES {
+            continue;
+        }
         let Ok(raw) = tokio::fs::read(&path).await else {
             continue;
         };
@@ -273,7 +412,7 @@ pub async fn discover_recoverable_downloads(dir: &Path) -> Result<Vec<Recoverabl
             continue;
         }
         let part_path = dir.join(&metadata.part_filename);
-        let Ok(part_meta) = tokio::fs::metadata(&part_path).await else {
+        let Ok(part_meta) = require_regular_file(&part_path).await else {
             continue;
         };
         found.push(RecoverableDownload {
@@ -289,13 +428,15 @@ pub async fn discover_recoverable_downloads(dir: &Path) -> Result<Vec<Recoverabl
 
 /// Applies [`IntegrityFailurePolicy`] to an invalid downloaded or partial file.
 ///
-/// Returns the quarantine path when quarantined, or `None` when deleted.
+/// Refuses to follow symlinks and uses unique collision-safe quarantine filenames
+/// with owner-only non-executable permissions (`0o600` on Unix).
 pub(crate) async fn handle_invalid_file(
     path: &Path,
     destination_dir: &Path,
     policy: IntegrityFailurePolicy,
 ) -> Option<PathBuf> {
-    if !tokio::fs::try_exists(path).await.unwrap_or(false) {
+    let meta = tokio::fs::symlink_metadata(path).await.ok()?;
+    if meta.file_type().is_symlink() || !meta.file_type().is_file() {
         return None;
     }
 
@@ -306,19 +447,24 @@ pub(crate) async fn handle_invalid_file(
         }
         IntegrityFailurePolicy::Quarantine => {
             let qdir = destination_dir.join(".quarantine");
-            if tokio::fs::create_dir_all(&qdir).await.is_err() {
+            if ensure_private_dir(&qdir).await.is_err() {
                 let _ = tokio::fs::remove_file(path).await;
                 return None;
             }
             let base = path
                 .file_name()
                 .and_then(|n| n.to_str())
-                .unwrap_or("invalid.bin");
-            let qname = format!("{base}.invalid");
+                .and_then(|s| sanitize_asset_filename(s).ok())
+                .unwrap_or_else(|| "invalid.bin".to_owned());
+            let seq = UNIQUE_FILE_COUNTER.fetch_add(1, Ordering::Relaxed);
+            let qname = format!("{base}.{}-{seq}.invalid", Utc::now().timestamp_millis());
             let qpath = qdir.join(qname);
-            set_non_executable(path).await;
+            set_private_file_mode(path).await;
             match tokio::fs::rename(path, &qpath).await {
-                Ok(()) => Some(qpath),
+                Ok(()) => {
+                    sync_parent_dir(&qpath).await;
+                    Some(qpath)
+                }
                 Err(_) => {
                     let _ = tokio::fs::remove_file(path).await;
                     None
@@ -328,13 +474,31 @@ pub(crate) async fn handle_invalid_file(
     }
 }
 
-/// Removes a partial file and its metadata sidecar, ignoring `NotFound`.
+/// Removes a partial file and its metadata sidecar, ignoring `NotFound` and skipping symlinks.
 pub(crate) async fn cleanup_files(part_path: &Path, meta_path: &Path) {
-    let _ = tokio::fs::remove_file(part_path).await;
-    let _ = tokio::fs::remove_file(meta_path).await;
+    if require_regular_file(part_path).await.is_ok() {
+        let _ = tokio::fs::remove_file(part_path).await;
+    }
+    if require_regular_file(meta_path).await.is_ok() {
+        let _ = tokio::fs::remove_file(meta_path).await;
+    }
 }
 
-/// Clears executable bits on Unix so downloaded artifacts are never accidentally executable.
+/// Sets owner-only non-executable permissions (`0o600` on Unix) for internal/temp/quarantined files.
+pub(crate) async fn set_private_file_mode(path: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let perms = std::fs::Permissions::from_mode(0o600);
+        let _ = tokio::fs::set_permissions(path, perms).await;
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+    }
+}
+
+/// Clears executable bits on Unix (`0o644`) so finalized verified artifacts are never executable.
 pub(crate) async fn set_non_executable(path: &Path) {
     #[cfg(unix)]
     {
@@ -348,18 +512,23 @@ pub(crate) async fn set_non_executable(path: &Path) {
     }
 }
 
-/// Atomically moves a verified temporary file into its final destination.
+/// Atomically moves a verified regular temporary file into its final non-symlink destination.
 pub(crate) async fn finalize_verified_file(
     part_path: &Path,
     final_path: &Path,
     meta_path: &Path,
     size: u64,
 ) -> Result<()> {
+    require_regular_file(part_path).await?;
+    ensure_not_symlink(final_path).await?;
     set_non_executable(part_path).await;
     tokio::fs::rename(part_path, final_path)
         .await
         .map_err(|e| UpdaterError::from_io(e, size))?;
-    let _ = tokio::fs::remove_file(meta_path).await;
+    sync_parent_dir(final_path).await;
+    if require_regular_file(meta_path).await.is_ok() {
+        let _ = tokio::fs::remove_file(meta_path).await;
+    }
     Ok(())
 }
 

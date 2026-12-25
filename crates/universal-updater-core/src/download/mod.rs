@@ -43,6 +43,8 @@ const SIGNAL_PAUSE: u8 = 1;
 const SIGNAL_CANCEL: u8 = 2;
 
 const DEFAULT_MAX_CONCURRENT_DOWNLOADS: usize = 2;
+/// Maximum number of tracked download entries retained in memory before evicting oldest terminal items.
+pub const MAX_TRACKED_DOWNLOADS: usize = 256;
 const DEFAULT_PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
 const DEFAULT_PROGRESS_MIN_BYTE_DELTA: u64 = 64 * 1024;
 const IO_BUFFER_BYTES: usize = 64 * 1024;
@@ -289,6 +291,8 @@ impl DownloadEngine {
 
         let client = reqwest::Client::builder()
             .connect_timeout(config.connect_timeout)
+            .min_tls_version(reqwest::tls::Version::TLS_1_2)
+            .https_only(config.url_policy.is_https_only())
             .redirect(config.url_policy.build_redirect_policy())
             .build()
             .map_err(|e| {
@@ -328,7 +332,9 @@ impl DownloadEngine {
             resumed: false,
             attempt: 0,
         };
-        self.tasks.write().await.insert(
+        let mut tasks = self.tasks.write().await;
+        evict_terminal_tasks(&mut tasks);
+        tasks.insert(
             id.clone(),
             TrackedDownload {
                 status: DownloadStatus::Queued,
@@ -469,15 +475,19 @@ impl DownloadEngine {
             resumed: false,
             attempt: 0,
         };
-        self.tasks.write().await.insert(
-            id.clone(),
-            TrackedDownload {
-                status: DownloadStatus::Queued,
-                progress,
-                completed_path: None,
-                token: cancel.clone(),
-            },
-        );
+        {
+            let mut tasks = self.tasks.write().await;
+            evict_terminal_tasks(&mut tasks);
+            tasks.insert(
+                id.clone(),
+                TrackedDownload {
+                    status: DownloadStatus::Queued,
+                    progress,
+                    completed_path: None,
+                    token: cancel.clone(),
+                },
+            );
+        }
         self.execute_download(id, request, cancel, on_progress)
             .await
     }
@@ -550,6 +560,7 @@ impl DownloadEngine {
             }
         };
 
+        storage::ensure_not_symlink(&request.destination_dir).await?;
         tokio::fs::create_dir_all(&request.destination_dir)
             .await
             .map_err(|e| UpdaterError::from_io(e, request.expected_size.unwrap_or(0)))?;
@@ -575,7 +586,7 @@ impl DownloadEngine {
                 None,
             )
             .await
-                && let Ok(existing_meta) = tokio::fs::metadata(&final_path).await
+                && let Ok(existing_meta) = storage::require_regular_file(&final_path).await
             {
                 let done = DownloadProgress {
                     download_id: id.clone(),
@@ -865,6 +876,13 @@ impl DownloadEngine {
             response.headers(),
         );
         let resuming = status.as_u16() == 206 && can_try_resume && !validator_changed;
+        if status.as_u16() == 206 && !resuming {
+            storage::cleanup_files(&part_path, meta_path).await;
+            return Err(UpdaterError::Network(
+                "unexpected HTTP 206 response without matching resume validators; restarting"
+                    .to_owned(),
+            ));
+        }
 
         let expected_total = if resuming {
             match http::validate_content_range(
@@ -929,7 +947,8 @@ impl DownloadEngine {
         let mut bytes_written = 0u64;
 
         let file = if resuming {
-            // Hash existing partial bytes before appending so the final digest covers byte 0..EOF.
+            // Verify partial file is regular (non-symlink) and matches the sent Range offset.
+            storage::require_regular_file(&part_path).await?;
             let mut existing = tokio::fs::OpenOptions::new()
                 .read(true)
                 .write(true)
@@ -949,9 +968,20 @@ impl DownloadEngine {
                 hasher.update(&buf[..n]);
                 bytes_written = bytes_written.saturating_add(n as u64);
             }
+            if bytes_written != resume_offset {
+                drop(existing);
+                storage::cleanup_files(&part_path, meta_path).await;
+                return Err(UpdaterError::Network(
+                    "partial file size changed before resume; restarting download".to_owned(),
+                ));
+            }
             existing
         } else {
-            tokio::fs::File::create(&part_path)
+            storage::ensure_not_symlink(&part_path).await?;
+            if storage::require_regular_file(&part_path).await.is_ok() {
+                let _ = tokio::fs::remove_file(&part_path).await;
+            }
+            storage::create_private_file_new(&part_path)
                 .await
                 .map_err(|e| UpdaterError::from_io(e, request.expected_size.unwrap_or(0)))?
         };
@@ -1171,5 +1201,21 @@ impl DownloadEngine {
             reused_existing: false,
             resumed: resuming,
         })
+    }
+}
+
+fn evict_terminal_tasks(tasks: &mut BTreeMap<DownloadId, TrackedDownload>) {
+    if tasks.len() < MAX_TRACKED_DOWNLOADS {
+        return;
+    }
+    let to_remove = tasks.len().saturating_sub(MAX_TRACKED_DOWNLOADS - 1);
+    let keys: Vec<DownloadId> = tasks
+        .iter()
+        .filter(|(_, task)| task.status.is_terminal())
+        .take(to_remove)
+        .map(|(id, _)| id.clone())
+        .collect();
+    for key in keys {
+        tasks.remove(&key);
     }
 }

@@ -77,7 +77,13 @@ class ApkInstaller(
         if (verifyCertificateMatch) {
             val installedCerts = readInstalledCertDigests(pm, context.packageName)
             val archiveCerts = readArchiveCertDigests(archiveInfo)
-            if (installedCerts.isNotEmpty() && archiveCerts.isNotEmpty() && installedCerts.intersect(archiveCerts).isEmpty()) {
+            if (installedCerts.isEmpty() || archiveCerts.isEmpty()) {
+                throw UpdaterException(
+                    kind = UpdaterErrorKind.INSTALL_REJECTED,
+                    message = "unable to verify APK signing certificates against installed application",
+                )
+            }
+            if (installedCerts.intersect(archiveCerts).isEmpty()) {
                 throw UpdaterException(
                     kind = UpdaterErrorKind.INSTALL_REJECTED,
                     message = "APK signing certificate does not match the installed application",

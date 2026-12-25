@@ -13,6 +13,9 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::error::{Result, UpdaterError};
 
+/// Maximum allowed length in bytes for a semantic version string.
+pub const MAX_VERSION_LEN: usize = 256;
+
 /// A single dot-separated prerelease identifier.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum PrereleaseId {
@@ -129,10 +132,15 @@ impl Version {
     }
 
     fn parse_core(input: &str) -> Result<Self> {
-        if input.is_empty() || input.chars().any(|c| c.is_whitespace()) {
+        if input.len() > MAX_VERSION_LEN {
             return Err(UpdaterError::InvalidVersion(format!(
-                "malformed version '{input}'"
+                "version exceeds {MAX_VERSION_LEN} bytes"
             )));
+        }
+        if input.is_empty() || input.chars().any(|c| c.is_whitespace() || c.is_control()) {
+            return Err(UpdaterError::InvalidVersion(
+                "malformed version string".to_owned(),
+            ));
         }
 
         // Split build metadata first (at most one '+').

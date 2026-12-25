@@ -9,6 +9,7 @@ A reusable cross-platform application update system providing one shared Rust up
 - **Phase 6 (`universal-updater-apple`, `apple/`)**: Implemented; Rust build, UniFFI XCFramework packaging, and Swift tests wired into macOS CI.
 - **Phase 7 (`universal-updater-desktop`)**: Implemented for Windows, Linux, and macOS Phase 6 compatibility; Rust builds and native OS tests wired into CI.
 - **Phase 8 (`universal-updater-core/src/provider/*`)**: Implemented GitHub Releases (reference), GitLab Releases, Generic HTTPS, and Self-Hosted release providers; Rust builds and tests wired into CI.
+- **Phase 9 (Security & Reliability)**: Hardened crypto, manifest parsing, URL/redirect/SSRF controls, symlink/permission storage safety, recovery anti-replay merge, bridge resource clamps, adapter checks, and diagnostic redaction; Rust/audit/CI verification pending toolchain hosts.
 
 ## Architecture
 - **Shared Core (`crates/universal-updater-core`, Rust 2024)**: Semantic versioning (3- and 4-part + prerelease), channel/mandatory/downgrade policies, platform/architecture asset selection, versioned signed JSON manifests (deterministic binary Ed25519 signing), modular release providers (`provider/{mod,http,github,gitlab,generic_https,self_hosted}.rs` covering GitHub Releases, GitLab Releases, Generic HTTPS feeds/manifests, and Self-Hosted servers), modular secure download engine (`download/{mod,http,storage,integrity,progress}.rs`), 14-state lifecycle machine, structured bounded event bus (`events.rs`), durable platform-independent session persistence & recovery (`session.rs`), central `UpdateOrchestrator` (`orchestrator.rs`), and Phase 1/2 `Updater` facade.
@@ -19,6 +20,7 @@ A reusable cross-platform application update system providing one shared Rust up
 - **Universal Themes (`themes/catalog/`)**: Separate independent module; not a dependency of the Rust updater core.
 
 ## Documentation
+- [Security Architecture & Threat Model (Phase 9)](docs/SECURITY.md)
 - [Manifest Specification (v1)](docs/MANIFEST_SPEC.md)
 - [Download Engine Guide (Phase 2)](docs/DOWNLOAD_ENGINE.md)
 - [Orchestration & State Management (Phase 3)](docs/ORCHESTRATION.md)

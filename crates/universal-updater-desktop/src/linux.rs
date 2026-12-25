@@ -643,12 +643,8 @@ impl DesktopPlatformAdapter for LinuxDesktopAdapter {
 
             let unit_dir = self.systemd_user_dir();
             ensure_private_directory(&unit_dir)?;
-            std::fs::write(unit_dir.join(&service_file), service_text).map_err(|e| {
-                DesktopError::Scheduler(format!("failed to write systemd service unit: {e}"))
-            })?;
-            std::fs::write(unit_dir.join(&timer_file), timer_text).map_err(|e| {
-                DesktopError::Scheduler(format!("failed to write systemd timer unit: {e}"))
-            })?;
+            write_unit_file_atomic(&unit_dir.join(&service_file), &service_text, "service")?;
+            write_unit_file_atomic(&unit_dir.join(&timer_file), &timer_text, "timer")?;
 
             let reload = Command::new("systemctl")
                 .args(["--user", "daemon-reload"])
@@ -848,4 +844,64 @@ fn reveal_in_linux_file_manager(
             "xdg-open file-manager reveal requires Linux runtime".to_owned(),
         ))
     }
+}
+
+#[cfg(target_os = "linux")]
+fn write_unit_file_atomic(path: &Path, contents: &str, label: &str) -> DesktopResult<()> {
+    use std::fs::{self, OpenOptions};
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+
+    if let Ok(meta) = fs::symlink_metadata(path)
+        && meta.file_type().is_symlink()
+    {
+        return Err(DesktopError::UnsafePath(format!(
+            "refusing to overwrite symlinked systemd {label} unit '{}'",
+            path.display()
+        )));
+    }
+
+    let parent = path.parent().ok_or_else(|| {
+        DesktopError::UnsafePath(format!("systemd {label} unit path has no parent directory"))
+    })?;
+    let filename = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| DesktopError::UnsafePath("invalid systemd unit filename".to_owned()))?;
+    let nonce = chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0);
+    let temp_path = parent.join(format!(".{filename}.{}.{nonce}.tmp", std::process::id()));
+
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&temp_path)
+        .map_err(|e| {
+            DesktopError::Scheduler(format!(
+                "failed to create temp systemd {label} unit: {e}"
+            ))
+        })?;
+
+    let write_res = file
+        .write_all(contents.as_bytes())
+        .and_then(|()| file.sync_all());
+    drop(file);
+    if let Err(e) = write_res {
+        let _ = fs::remove_file(&temp_path);
+        return Err(DesktopError::Scheduler(format!(
+            "failed to write systemd {label} unit: {e}"
+        )));
+    }
+
+    if let Err(e) = fs::rename(&temp_path, path) {
+        let _ = fs::remove_file(&temp_path);
+        return Err(DesktopError::Scheduler(format!(
+            "failed to commit systemd {label} unit: {e}"
+        )));
+    }
+
+    if let Ok(dir) = fs::File::open(parent) {
+        let _ = dir.sync_all();
+    }
+    Ok(())
 }

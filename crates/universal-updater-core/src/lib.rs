@@ -33,8 +33,9 @@ pub mod version;
 pub use download::{
     CancellationToken, DownloadConfig, DownloadEngine, DownloadHandle, DownloadId,
     DownloadMetadata, DownloadProgress, DownloadRequest, DownloadResult, DownloadStatus,
-    ExistingFilePolicy, IntegrityFailurePolicy, RecoverableDownload, StorageSpaceChecker,
-    discover_recoverable_downloads, verify_downloaded_asset, verify_file_integrity,
+    ExistingFilePolicy, IntegrityFailurePolicy, MAX_TRACKED_DOWNLOADS, RecoverableDownload,
+    StorageSpaceChecker, discover_recoverable_downloads, verify_downloaded_asset,
+    verify_file_integrity,
 };
 pub use error::{ErrorKind, Result, UpdaterError};
 pub use events::{
@@ -42,8 +43,8 @@ pub use events::{
     SessionId, error_kind_label,
 };
 pub use manifest::{
-    AntiReplayState, MANIFEST_SCHEMA_VERSION, ManifestExpectation, ManifestPayload, SignedManifest,
-    VerifiedManifest, verify_manifest, verify_manifest_json,
+    AntiReplayState, MANIFEST_SCHEMA_VERSION, MAX_RELEASE_NOTES_LEN, ManifestExpectation,
+    ManifestPayload, SignedManifest, VerifiedManifest, verify_manifest, verify_manifest_json,
 };
 pub use orchestrator::{
     DEFAULT_SESSION_TTL, OrchestratedCheckOutcome, UpdateOrchestrator, UpdateOrchestratorBuilder,
@@ -51,8 +52,9 @@ pub use orchestrator::{
 };
 pub use platform::{Architecture, Platform, PlatformTarget, select_asset_for_target};
 pub use policy::{
-    DEFAULT_MAX_ASSET_SIZE, DEFAULT_MAX_METADATA_SIZE, MIN_CHECK_INTERVAL, NetworkFailurePolicy,
-    ReleaseChannel, RetryPolicy, UpdateCheckMode, UpdateEligibility, UpdatePolicy,
+    DEFAULT_MAX_ASSET_SIZE, DEFAULT_MAX_METADATA_SIZE, MAX_CLOCK_SKEW, MAX_RETRIES_LIMIT,
+    MAX_RETRY_DELAY, MIN_CHECK_INTERVAL, NetworkFailurePolicy, ReleaseChannel, RetryPolicy,
+    UpdateCheckMode, UpdateEligibility, UpdatePolicy,
 };
 pub use provider::{
     DEFAULT_GITLAB_API_BASE_URL, DEFAULT_GITLAB_MAX_PAGES, DEFAULT_GITLAB_PER_PAGE,
@@ -63,15 +65,16 @@ pub use provider::{
     parse_github_release_json, parse_gitlab_releases_json,
 };
 pub use security::{
-    MAX_REDIRECTS, TrustedKeyStore, UrlPolicy, compute_file_sha256, constant_time_eq,
-    decode_hex_fixed, encode_hex, is_same_origin, redact_url, sanitize_asset_filename, sha256_hex,
-    verify_sha256_hex,
+    MAX_IDENTIFIER_LEN, MAX_JSON_DEPTH, MAX_REDIRECTS, TrustedKeyStore, UrlPolicy,
+    compute_file_sha256, constant_time_eq, decode_hex_fixed, encode_hex, is_bidi_control,
+    is_same_origin, redact_url, reject_duplicate_json_keys, sanitize_asset_filename,
+    sanitize_diagnostic_text, sha256_hex, validate_identifier, verify_sha256_hex,
 };
 pub use session::{
-    CleanupReport, FileSessionStore, LoadedSessionEntry, MAX_SESSION_FILE_BYTES,
-    PersistedArtifactRecord, PersistedErrorRecord, PersistedUpdateSession, RecoveryOutcome,
-    SESSION_SCHEMA_VERSION, SessionStore, VerifiedUpdateArtifact,
+    CleanupReport, FileSessionStore, LoadedSessionEntry, MAX_SESSION_ENTRIES,
+    MAX_SESSION_FILE_BYTES, PersistedArtifactRecord, PersistedErrorRecord, PersistedUpdateSession,
+    RecoveryOutcome, SESSION_SCHEMA_VERSION, SessionStore, VerifiedUpdateArtifact,
 };
 pub use state::{UpdateEvent, UpdateState, UpdateStateMachine};
 pub use updater::{UpdateCheckOutcome, Updater, UpdaterBuilder, UpdaterConfig};
-pub use version::{PrereleaseId, Version};
+pub use version::{MAX_VERSION_LEN, PrereleaseId, Version};
