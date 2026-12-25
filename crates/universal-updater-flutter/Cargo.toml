@@ -1,0 +1,36 @@
+[package]
+name = "universal-updater-flutter"
+description = "flutter_rust_bridge-ready Rust bridge exposing universal-updater-core to the Flutter SDK"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+# Enables direct flutter_rust_bridge v2 StreamSink and attribute annotations.
+# Activated during `scripts/generate-flutter-bindings.sh` and Flutter builds.
+frb = ["dep:flutter_rust_bridge"]
+# Enables loopback HTTP URLs strictly for local integration tests.
+test-insecure-http = ["universal-updater-core/test-insecure-http"]
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+flutter_rust_bridge = { version = "2", optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+tracing = "0.1"
+universal-updater-core = { path = "../universal-updater-core" }
+
+[dev-dependencies]
+ed25519-dalek = { version = "2.1", default-features = false, features = ["std"] }
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+universal-updater-core = { path = "../universal-updater-core", features = ["signing", "test-insecure-http"] }
+
+[lints]
+workspace = true

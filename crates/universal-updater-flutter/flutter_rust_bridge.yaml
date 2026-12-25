@@ -1,0 +1,10 @@
+# flutter_rust_bridge v2 code generation configuration.
+# Run via `bash scripts/generate-flutter-bindings.sh` after installing:
+#   cargo install flutter_rust_bridge_codegen --version "^2"
+rust_input: crate::api
+rust_root: .
+dart_output: ../../flutter/universal_updater/lib/src/rust
+rust_output: src/frb_generated.rs
+full_dep: false
+stop_on_error: true
+dart_format_line_length: 100
