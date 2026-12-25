@@ -12,6 +12,8 @@ The Lokeachess `main` source currently defines **84 base themes**:
 - **4 built-in themes** defined in `BoardPalettes.builtIn`, represented in `themes/catalog/built_in_palettes.json`: Mint Club, Sky Mist, Sunny Oak and Coral Clay.
 - **Total: 80 + 4 = 84.**
 
+79 of the 80 shipped JSON records do not contain an explicit `id`. Lokeachess resolves those IDs with `palette_` plus a slug of the name: lowercase, replace runs of non-ASCII-alphanumeric characters with `_`, trim leading/trailing `_`, and use `palette` if the result is empty. `themes/catalog/theme_index.json` records the resolved ID for every source record and built-in. The 84 resolved IDs were checked for collisions; none exist. The No Way Home record retains its explicit stable ID `palette_no_way_home`.
+
 The 80 shipped JSON records have these source category counts: Named 9; Duo/Gradient 55; Special 3; Train/Transit 11; Cool 1; Warm 1. The four built-ins are additional and must not be dropped.
 
 No Way Home is one of the 80 shipped palettes. Its Light, Dark and Third appearances are **variants of the same theme**, not additional base themes. SYSTEM means follow the host application's appearance setting. Do not report 87 or 88 themes by counting variants as new palettes.
@@ -20,6 +22,7 @@ No Way Home is one of the 80 shipped palettes. Its Light, Dark and Third appeara
 
 - `themes/catalog/palettes.json`: exact source JSON for all 80 shipped palettes. Preserve every stable `id`, name, category, hex value and metadata field.
 - `themes/catalog/built_in_palettes.json`: four built-ins and their explicit board roles.
+- `themes/catalog/theme_index.json`: resolved, collision-checked IDs and source references for all 84 base themes.
 - `themes/catalog/palette_dedup_map.json`: exact source migration map. The current file has 38 keys. The older `docs/PALETTE_DEDUPE_REPORT.md` says 45 removed entries/migrations; this historical report and the current map count differ. Treat the checked-in map as runtime truth and investigate the discrepancy before claiming 45 live mappings. Never discard migration aliases.
 - `themes/catalog/no_way_home_variants.json`: exact No Way Home base values and Light, Dark and Third overrides.
 
