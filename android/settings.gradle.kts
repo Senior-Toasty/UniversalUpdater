@@ -14,6 +14,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "UniversalUpdaterAndroid"
+rootProject.name = "UniversalSdkAndroid"
 include(":universal-updater")
 include(":universal-updater-compose")
+include(":universal-themes")

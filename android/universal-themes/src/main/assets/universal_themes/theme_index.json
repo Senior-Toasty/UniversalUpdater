@@ -1,0 +1,681 @@
+{
+  "schemaVersion": 1,
+  "totalBaseThemes": 84,
+  "shippedPaletteCount": 80,
+  "builtInThemeCount": 4,
+  "idResolution": "Use explicit id when present; otherwise id = palette_ + slug(name), where slug lowercases, replaces each run of non-ASCII-alphanumeric characters with _, trims leading/trailing _, and falls back to palette.",
+  "entries": [
+    {
+      "id": "palette_electric",
+      "name": "Electric",
+      "category": "Named",
+      "source": "palettes.json",
+      "sourceIndex": 0,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_coastal_edit",
+      "name": "Coastal Edit",
+      "category": "Named",
+      "source": "palettes.json",
+      "sourceIndex": 1,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_citrus_grove",
+      "name": "Citrus Grove",
+      "category": "Named",
+      "source": "palettes.json",
+      "sourceIndex": 2,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_monsoon",
+      "name": "Monsoon",
+      "category": "Named",
+      "source": "palettes.json",
+      "sourceIndex": 3,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_harvest_table",
+      "name": "Harvest Table",
+      "category": "Named",
+      "source": "palettes.json",
+      "sourceIndex": 4,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_royal_court",
+      "name": "Royal Court",
+      "category": "Named",
+      "source": "palettes.json",
+      "sourceIndex": 5,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_tidewater",
+      "name": "Tidewater",
+      "category": "Named",
+      "source": "palettes.json",
+      "sourceIndex": 6,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_ashfall",
+      "name": "Ashfall",
+      "category": "Named",
+      "source": "palettes.json",
+      "sourceIndex": 7,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_frostline",
+      "name": "Frostline",
+      "category": "Named",
+      "source": "palettes.json",
+      "sourceIndex": 8,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_solar_flare",
+      "name": "Solar Flare",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 9,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_neon_tide",
+      "name": "Neon Tide",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 10,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_dusk",
+      "name": "Dusk",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 11,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_berry_glow",
+      "name": "Berry Glow",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 12,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_cotton_candy",
+      "name": "Cotton Candy",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 13,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_golden_ember",
+      "name": "Golden Ember",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 14,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_aqua_depth",
+      "name": "Aqua Depth",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 15,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_royal_flame",
+      "name": "Royal Flame",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 16,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_dark_scarlet",
+      "name": "Dark Scarlet",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 17,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_carmine_slate",
+      "name": "Carmine Slate",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 18,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_glacier_slate",
+      "name": "Glacier Slate",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 19,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_thistle",
+      "name": "Thistle",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 20,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_stormy_teal",
+      "name": "Stormy Teal",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 21,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_noir_oat",
+      "name": "Noir Oat",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 22,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_chestnut_tan",
+      "name": "Chestnut Tan",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 23,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_brown_sugar",
+      "name": "Brown Sugar",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 24,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_graphite_gold",
+      "name": "Graphite Gold",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 25,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_jasmine",
+      "name": "Jasmine",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 26,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_midnight_blue",
+      "name": "Midnight Blue",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 27,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_forest_glow",
+      "name": "Forest Glow",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 28,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_deep_forest",
+      "name": "Deep Forest",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 29,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_crimson_cream",
+      "name": "Crimson Cream",
+      "category": "Special",
+      "source": "palettes.json",
+      "sourceIndex": 30,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_matcha_honey",
+      "name": "Matcha Honey",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 31,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_coffee_bean",
+      "name": "Coffee Bean",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 32,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_mocha_berry",
+      "name": "Mocha Berry",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 33,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_twilight",
+      "name": "Twilight",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 34,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_plum_dusk",
+      "name": "Plum Dusk",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 35,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_magenta",
+      "name": "Magenta",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 36,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_rich_purple",
+      "name": "Rich Purple",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 37,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_royal_purple",
+      "name": "Royal Purple",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 38,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_deep_navy",
+      "name": "Deep Navy",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 39,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_teal_forest",
+      "name": "Teal Forest",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 40,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_sage_olive",
+      "name": "Sage Olive",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 41,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_old_rose",
+      "name": "Old Rose",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 42,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_onyx_olive",
+      "name": "Onyx Olive",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 43,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_fiery_rose",
+      "name": "Fiery Rose",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 44,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_amber_navy",
+      "name": "Amber Navy",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 45,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_sangria",
+      "name": "Sangria",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 46,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_cyan_spark",
+      "name": "Cyan Spark",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 47,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_near_black",
+      "name": "Near Black",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 48,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_copper_blaze",
+      "name": "Copper Blaze",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 49,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_velvet_plum",
+      "name": "Velvet Plum",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 50,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_seaglass_drift",
+      "name": "Seaglass Drift",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 51,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_crimson_veil",
+      "name": "Crimson Veil",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 52,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_honeycomb",
+      "name": "Honeycomb",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 53,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_inkwell",
+      "name": "Inkwell",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 54,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_rosewater_fog",
+      "name": "Rosewater Fog",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 55,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_verdant_spark",
+      "name": "Verdant Spark",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 56,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_amber_trail",
+      "name": "Amber Trail",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 57,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_glacier_pulse",
+      "name": "Glacier Pulse",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 58,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_wildfire",
+      "name": "Wildfire",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 59,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_lagoon_drift",
+      "name": "Lagoon Drift",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 60,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_stormfront",
+      "name": "Stormfront",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 61,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_midnight_garnet",
+      "name": "Midnight Garnet",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 62,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_frosted_lilac",
+      "name": "Frosted Lilac",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 63,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_brass_ink",
+      "name": "Brass Ink",
+      "category": "Duo/Gradient",
+      "source": "palettes.json",
+      "sourceIndex": 64,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_level_crossing",
+      "name": "Level Crossing",
+      "category": "Train/Transit",
+      "source": "palettes.json",
+      "sourceIndex": 65,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_ballast_blue",
+      "name": "Ballast Blue",
+      "category": "Train/Transit",
+      "source": "palettes.json",
+      "sourceIndex": 66,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_express_emerald",
+      "name": "Express Emerald",
+      "category": "Train/Transit",
+      "source": "palettes.json",
+      "sourceIndex": 67,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_sidewinder_silver",
+      "name": "Sidewinder Silver",
+      "category": "Train/Transit",
+      "source": "palettes.json",
+      "sourceIndex": 68,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_transit_cyan",
+      "name": "Transit Cyan",
+      "category": "Train/Transit",
+      "source": "palettes.json",
+      "sourceIndex": 69,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_signal_violet",
+      "name": "Signal Violet",
+      "category": "Train/Transit",
+      "source": "palettes.json",
+      "sourceIndex": 70,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_electric_line",
+      "name": "Electric Line",
+      "category": "Train/Transit",
+      "source": "palettes.json",
+      "sourceIndex": 71,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_night_platform",
+      "name": "Night Platform",
+      "category": "Train/Transit",
+      "source": "palettes.json",
+      "sourceIndex": 72,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_freight_orange",
+      "name": "Freight Orange",
+      "category": "Train/Transit",
+      "source": "palettes.json",
+      "sourceIndex": 73,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_yard_fog",
+      "name": "Yard Fog",
+      "category": "Train/Transit",
+      "source": "palettes.json",
+      "sourceIndex": 74,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_depot_fluorescent",
+      "name": "Depot Fluorescent",
+      "category": "Train/Transit",
+      "source": "palettes.json",
+      "sourceIndex": 75,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_deep_sea",
+      "name": "Deep Sea",
+      "category": "Cool",
+      "source": "palettes.json",
+      "sourceIndex": 76,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_cherry_blossom",
+      "name": "Cherry Blossom",
+      "category": "Warm",
+      "source": "palettes.json",
+      "sourceIndex": 77,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_boipelo_s_pick",
+      "name": "Boipelo's Pick",
+      "category": "Special",
+      "source": "palettes.json",
+      "sourceIndex": 78,
+      "hasExplicitId": false
+    },
+    {
+      "id": "palette_no_way_home",
+      "name": "No Way Home",
+      "category": "Special",
+      "source": "palettes.json",
+      "sourceIndex": 79,
+      "hasExplicitId": true
+    },
+    {
+      "id": "mint_club",
+      "name": "Mint Club",
+      "category": "Active",
+      "source": "built_in_palettes.json",
+      "sourceIndex": 0,
+      "hasExplicitId": true
+    },
+    {
+      "id": "sky_mist",
+      "name": "Sky Mist",
+      "category": "Cool",
+      "source": "built_in_palettes.json",
+      "sourceIndex": 1,
+      "hasExplicitId": true
+    },
+    {
+      "id": "sunny_oak",
+      "name": "Sunny Oak",
+      "category": "Warm",
+      "source": "built_in_palettes.json",
+      "sourceIndex": 2,
+      "hasExplicitId": true
+    },
+    {
+      "id": "coral_clay",
+      "name": "Coral Clay",
+      "category": "Playful",
+      "source": "built_in_palettes.json",
+      "sourceIndex": 3,
+      "hasExplicitId": true
+    }
+  ]
+}

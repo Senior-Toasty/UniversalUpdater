@@ -1,0 +1,34 @@
+name: universal_updater
+description: Cross-platform verified application update SDK for Flutter backed by the shared Rust core via flutter_rust_bridge v2.
+version: 0.1.0
+homepage: https://github.com/Senior-Toasty/UniversalUpdater
+repository: https://github.com/Senior-Toasty/UniversalUpdater
+license: Apache-2.0
+publish_to: none
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_rust_bridge: ^2.5.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+platforms:
+  android:
+  ios:
+  macos:
+  linux:
+  windows:
+
+topics:
+  - updater
+  - auto-update
+  - security
+  - rust

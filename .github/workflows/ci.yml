@@ -134,3 +134,29 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
         run: cargo doc -p universal-updater-desktop --no-deps
+
+  universal-themes:
+    name: Universal Themes SDK (catalog parity, Rust core & metadata)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate 84-theme catalog parity, WCAG contrast, and SDK boundaries
+        run: node scripts/validate-packages.mjs
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Run clippy on universal-themes-core
+        run: cargo clippy -p universal-themes-core --all-targets -- -D warnings
+      - name: Run conformance tests and examples
+        run: |
+          cargo test -p universal-themes-core --all-targets
+          cargo build -p universal-themes-core --examples
+      - name: Validate package tarball metadata (no publish)
+        run: cargo package -p universal-themes-core --no-verify
+      - name: Build documentation
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc -p universal-themes-core --no-deps

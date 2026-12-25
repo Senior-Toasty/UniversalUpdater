@@ -6,6 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Senior-Toasty/UniversalUpdater"
+documentation = "https://docs.rs/universal-updater-apple"
+keywords = ["updater", "apple", "ios", "macos", "uniffi"]
+categories = ["os::macos-apis", "api-bindings"]
 
 [lib]
 name = "universal_updater_apple"

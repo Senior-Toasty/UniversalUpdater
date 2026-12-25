@@ -2,7 +2,11 @@ plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.serialization)
+    `maven-publish`
 }
+
+group = providers.gradleProperty("universalUpdaterGroup").getOrElse("io.universalupdater")
+version = providers.gradleProperty("universalUpdaterVersion").getOrElse("0.1.0")
 
 android {
     namespace = "io.universalupdater"
@@ -46,6 +50,34 @@ android {
     sourceSets {
         getByName("main") {
             jniLibs.srcDirs("src/main/jniLibs")
+        }
+    }
+
+    publishing {
+        singleVariant("release") {
+            withSourcesJar()
+        }
+    }
+}
+
+publishing {
+    publications {
+        register<MavenPublication>("release") {
+            artifactId = "universal-updater"
+            afterEvaluate {
+                from(components["release"])
+            }
+            pom {
+                name.set("UniversalUpdater Android SDK")
+                description.set("Cross-platform verified application update SDK backed by Rust core.")
+                url.set("https://github.com/Senior-Toasty/UniversalUpdater")
+                licenses {
+                    license {
+                        name.set("Apache-2.0")
+                        url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
+                    }
+                }
+            }
         }
     }
 }

@@ -1,0 +1,85 @@
+name: Package Artifacts (No Auto-Publish)
+
+# Strictly builds, validates, checksums, and uploads draft artifacts for manual review.
+# Never publishes to crates.io, Maven Central, pub.dev, or GitHub Releases automatically.
+on:
+  workflow_dispatch:
+    inputs:
+      sdk:
+        description: "SDK to package (all, universal-updater, universal-themes)"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - universal-updater
+          - universal-themes
+  push:
+    tags:
+      - "universal-updater-v*"
+      - "universal-themes-v*"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  validate-boundaries:
+    name: Validate Independent SDK Boundaries & Catalog Parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node scripts/validate-packages.mjs
+
+  package-universal-updater:
+    name: Package UniversalUpdater Artifacts
+    needs: validate-boundaries
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.sdk != 'universal-themes') ||
+      startsWith(github.ref, 'refs/tags/universal-updater-v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Package Rust crates (dry run, no publish)
+        run: |
+          mkdir -p dist/universal-updater
+          cargo package -p universal-updater-core --no-verify --allow-dirty
+          cargo package -p universal-updater-desktop --no-verify --allow-dirty
+          cargo build -p universal-updater-core --release
+          cargo build -p universal-updater-desktop --release
+          cp target/package/universal-updater-*.crate dist/universal-updater/
+          (cd dist/universal-updater && sha256sum * > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: universal-updater-packages
+          path: dist/universal-updater
+          if-no-files-found: error
+
+  package-universal-themes:
+    name: Package Universal Themes Artifacts
+    needs: validate-boundaries
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.sdk != 'universal-updater') ||
+      startsWith(github.ref, 'refs/tags/universal-themes-v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Package Universal Themes crate (dry run, no publish)
+        run: |
+          mkdir -p dist/universal-themes
+          cargo package -p universal-themes-core --no-verify --allow-dirty
+          cp target/package/universal-themes-core-*.crate dist/universal-themes/
+          cp themes/catalog/*.json dist/universal-themes/
+          (cd dist/universal-themes && sha256sum * > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: universal-themes-packages
+          path: dist/universal-themes
+          if-no-files-found: error

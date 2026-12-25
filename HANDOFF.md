@@ -14,7 +14,15 @@
   - **Not executed locally**: `cargo fmt`/`clippy`/`test`/`doc`, `cargo audit`/`cargo deny`, Android Gradle tests, and Apple Swift tests (toolchains unavailable in this container; no `Cargo.lock`/`deny.toml`/`.git`).
 - **Phase 11 (Performance & Resource Optimization)**: Recorded honest baseline in `docs/PERFORMANCE_BASELINE.md` before modifying code, applied targeted core/HTTP/Cargo/bridge/mobile optimizations preserving all security controls and public APIs, added zero-dependency `perf_benchmarks_phase11.rs`, and documented results/resources/decisions.
   - **Not executed locally**: release builds, `cargo test`/`clippy`, `perf_benchmarks_phase11.rs` timings, RSS/CPU profiles, and binary-size measurements (Rust/Android/Apple/Desktop toolchains unavailable in this container).
+- **Phase 12 (Packaging, Distribution & DX)**: Established independent SDK packaging across Rust, Android (Maven publishing), Flutter/Dart, and Apple SPM for both `UniversalUpdater` (`0.1.0`) and `Universal Themes` (`0.1.0`), verified exact 84-theme catalog parity across all 5 copies + all 5 No Way Home Third-mode composited WCAG `>= 4.5:1` ratios via `scripts/validate-packages.mjs`, added real quickstart examples, and configured non-publishing release staging CI.
+  - **Not executed locally**: `cargo package`/`test`/`clippy`, `gradle assembleRelease`, `flutter pub get`/`analyze`, and `swift test` (toolchains unavailable in this container; no `.git` repo/commit hash).
 - `themes/catalog/` and `docs/THEMES_SDK_SPEC.md` remain untouched.
+
+## Phase 12 deliverables added/updated
+- Validation & CI: `scripts/validate-packages.mjs`, `.github/workflows/ci.yml` (`universal-themes` job), `.github/workflows/release-packages.yml` (non-auto-publishing artifact staging with `SHA256SUMS.txt`)
+- Universal Themes (`0.1.0`): `crates/universal-themes-core/`, `android/universal-themes/`, `flutter/universal_themes/`, `themes/apple/`
+- UniversalUpdater (`0.1.0`): Cargo metadata in `crates/universal-updater-*/Cargo.toml`, Maven publishing in `android/universal-updater{,-compose}/build.gradle.kts`, `android/gradle.properties`, `flutter/universal_updater/`, `crates/universal-updater-core/examples/updater_quickstart.rs`
+- Docs: `README.md`, `CONTRIBUTING.md`, `RELEASING.md`, `crates/universal-{updater,themes}-core/{README,CHANGELOG}.md`, `docs/{PACKAGING_AND_DISTRIBUTION,COMPATIBILITY_MATRIX,TROUBLESHOOTING}.md`
 
 ## Phase 11 deliverables added/updated
 - Docs: `docs/PERFORMANCE_BASELINE.md`, `docs/PERFORMANCE_RESULTS.md`, `docs/RESOURCE_USAGE.md`, `docs/OPTIMIZATION_DECISIONS.md`
@@ -55,7 +63,8 @@
 3. Run the GitHub Actions CI workflow across `rust-core`, `desktop-windows-and-linux`, `apple-xcframework-and-swift`, and `android-jni-build`/`android-library`.
 4. Review `docs/SECURITY_ACCEPTED_RISKS.md` (Android Keystore fallback, macOS `.dmg`/`.pkg`/notarization, `security-crypto` alpha pin, POSIX `O_NOFOLLOW`).
 5. Run Phase 11 release benchmarks (`cargo test --release -p universal-updater-core --test perf_benchmarks_phase11 -- --ignored --nocapture`) and capture before/after binary sizes and RSS/CPU metrics on native runners.
-6. **Do not begin Phase 12** until Phase 11 passes CI/runtime benchmark and regression verification gates.
+6. Run `cargo package --no-verify`, `cargo test -p universal-themes-core`, `themes/apple` `swift test`, Android AAR builds, and `scripts/generate-flutter-bindings.sh` on CI/native hosts.
+7. **Do not begin Phase 13** until Phase 12 passes CI packaging and consumer-integration verification gates.
 
 ## Required reading
 - `rulestofollow.md`

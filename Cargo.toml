@@ -6,6 +6,7 @@ members = [
     "crates/universal-updater-flutter",
     "crates/universal-updater-apple",
     "crates/universal-updater-desktop",
+    "crates/universal-themes-core",
 ]
 
 [workspace.package]

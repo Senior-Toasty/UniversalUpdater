@@ -1,7 +1,7 @@
 # Progress
 
 ## Overall status
-<badge>Phase 11 (Performance & Resource Optimization) — Baseline recorded, targeted optimizations & benchmark harness implemented; runtime benchmarks & binary sizes pending toolchain hosts</badge>
+<badge>Phase 12 (Packaging, Distribution & DX) — Both SDKs independently packaged, 84-theme catalog verified across 5 copies, non-publishing CI ready; native toolchain builds pending hosts</badge>
 
 ## Completed
 - [x] **Phase 0**: Project governance, architecture direction, licensing boundary documentation.
@@ -74,8 +74,14 @@
   - Repeatable zero-dependency benchmark harness & regression tests: `crates/universal-updater-core/tests/perf_benchmarks_phase11.rs`.
   - Reports: `docs/PERFORMANCE_BASELINE.md`, `docs/PERFORMANCE_RESULTS.md`, `docs/RESOURCE_USAGE.md`, `docs/OPTIMIZATION_DECISIONS.md`.
 
+- [x] **Phase 12 (Packaging, Distribution & DX)** *(independent boundaries, 84-theme catalog parity, WCAG contrast, and packaging manifests validated via `scripts/validate-packages.mjs`; Rust/Android/Flutter/Apple compilation requires toolchain hosts)*:
+  - Packaged **Universal Themes** (`0.1.0`, independent version, zero updater dependencies) across Rust (`crates/universal-themes-core` + conformance tests + example), Android (`android/universal-themes` with Maven publishing), Dart/Flutter (`flutter/universal_themes`), and Apple SPM (`themes/apple/Package.swift` + XCTest).
+  - Packaged **UniversalUpdater** (`0.1.0`, zero theme dependencies) with crates.io-ready Cargo metadata, Android Maven publishing (`io.universalupdater:*`), `flutter/universal_updater` contract package (FRB v2–ready), and `updater_quickstart.rs` example.
+  - Added `scripts/validate-packages.mjs`, independent `universal-themes` CI job in `.github/workflows/ci.yml`, and non-auto-publishing `.github/workflows/release-packages.yml` staging artifacts with `SHA256SUMS.txt`.
+  - Docs created/updated: `README.md`, `CONTRIBUTING.md`, `RELEASING.md`, `crates/universal-updater-core/{README,CHANGELOG}.md`, `crates/universal-themes-core/{README,CHANGELOG}.md`, `docs/{PACKAGING_AND_DISTRIBUTION,COMPATIBILITY_MATRIX,TROUBLESHOOTING}.md`.
+
 ## Not yet implemented / pending verification
-- [ ] Run CI matrix (`rust-core` including `security_phase9.rs`, `security_phase10.rs`, `providers_phase8.rs`, `perf_benchmarks_phase11.rs -- --ignored --nocapture`, `desktop-windows-and-linux`, `apple-xcframework-and-swift`, `android-jni-build`, `android-library`), generate `Cargo.lock` + `deny.toml`, pin GitHub Action SHAs, and run `cargo audit` / `cargo deny` on hosts with Rust/Xcode/Android SDK installed.
+- [ ] Run CI matrix (`rust-core`, `universal-themes`, `desktop-windows-and-linux`, `apple-xcframework-and-swift`, `android-jni-build`, `android-library`, `release-packages.yml` dry run), generate `Cargo.lock` + `deny.toml`, pin GitHub Action SHAs, run `flutter_rust_bridge_codegen` for `flutter/universal_updater`, and run `cargo audit` / `cargo deny` on hosts with toolchains installed.
 - [ ] Finish Phase 5 `flutter/universal_updater/` Dart package, native platform plugin adapters, optional widgets, tests, and `docs/FLUTTER_INTEGRATION.md`.
 - [ ] Verify native Windows runtime behavior (Task Scheduler, Toast notifications, Explorer reveal, WOW64 detection) on a physical/CI Windows 10/11 host.
 - [ ] Verify native Linux graphical session behavior (`systemd --user`, `notify-send`, `xdg-open`, package-manager handoff prompts) on Ubuntu/Fedora/Arch desktop hosts.

@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "paletteId": "palette_no_way_home",
+  "paletteName": "No Way Home",
+  "modePolicy": {
+    "available": [
+      "SYSTEM",
+      "LIGHT",
+      "DARK",
+      "THIRD"
+    ],
+    "default": "SYSTEM",
+    "system": "Follow the host app's light/dark appearance; THIRD is an explicit custom mode."
+  },
+  "basePalette": {
+    "primary": "#D62828",
+    "accent": "#F9A825",
+    "background": "#FFD9C9",
+    "surface": "#E8A0A8",
+    "text": "#2B090C"
+  },
+  "light": {
+    "primary": "#E72020",
+    "accent": "#F9A825",
+    "background": "#FFD9C9",
+    "surface": "#E8A0A8",
+    "text": "#2B090C",
+    "board": {
+      "lightSquare": "#FFD9C9",
+      "darkSquare": "#E72020",
+      "highlight": "#F9A825",
+      "lastMoveAlpha": 0.55,
+      "selectionAlpha": 0.32,
+      "legalDestinationAlpha": 0.48,
+      "coordinateOnLight": "#99000000",
+      "coordinateOnDark": "#CCFFFFFF",
+      "pieceOutline": "#FF1E2024",
+      "blackPieceOutline": "#FFF8FAF7"
+    },
+    "surfaceAlpha": 0.78,
+    "buttonAlpha": 0.86,
+    "spiderFillAlpha": 0.86,
+    "spiderOutlineAlpha": 1.0,
+    "webBackdropAlpha": 0.6
+  },
+  "dark": {
+    "primary": "#E8ECF2",
+    "accent": "#B8C0CC",
+    "background": "#000000",
+    "surface": "#0D0E11",
+    "text": "#F4F6F9",
+    "web": "#C8D0DC",
+    "board": {
+      "lightSquare": "#868B94",
+      "darkSquare": "#30343B",
+      "highlight": "#B8C0CC",
+      "lastMoveAlpha": 0.55,
+      "selectionAlpha": 0.32,
+      "legalDestinationAlpha": 0.48,
+      "coordinateOnLight": "#CCFFFFFF",
+      "coordinateOnDark": "#CCFFFFFF",
+      "pieceOutline": "#FF1E2024",
+      "blackPieceOutline": "#FFF8FAF7"
+    },
+    "surfaceAlpha": 0.78,
+    "buttonAlpha": 0.86,
+    "spiderFillAlpha": 0.86,
+    "spiderOutlineAlpha": 1.0,
+    "webBackdropAlpha": 0.52
+  },
+  "third": {
+    "isDark": true,
+    "primary": "#223057",
+    "accent": "#223057",
+    "background": "#E72020",
+    "surface": "#223057",
+    "text": "#FFFFFF",
+    "board": {
+      "lightSquare": "#F6ECEC",
+      "darkSquare": "#223057",
+      "highlight": "#223057",
+      "lastMoveAlpha": 0.5,
+      "selectionAlpha": 0.34,
+      "legalDestinationAlpha": 0.48,
+      "coordinateOnLight": "#CC000000",
+      "coordinateOnDark": "#CCFFFFFF",
+      "whitePieceFill": "#FFFFFFFF",
+      "blackPieceFill": "#FF1E2024",
+      "pieceOutline": "#FF1E2024",
+      "blackPieceOutline": "#FFF8FAF7"
+    },
+    "surfaceAlpha": 0.78,
+    "buttonAlpha": 0.86,
+    "spiderFill": "#000000",
+    "spiderFillAlpha": 0.96,
+    "spiderOutlineAlpha": 1.0,
+    "webColor": "#000000",
+    "webBackdropAlpha": 0.85,
+    "outlineAlpha": 0.85,
+    "outlineVariantAlpha": 0.65,
+    "onPrimary": "#FFFFFF",
+    "onSurface": "#FFFFFF",
+    "onSurfaceVariant": "#FFFFFF",
+    "onBackground": "#FFFFFF",
+    "inverseSurface": "#FFFFFF",
+    "inverseOnSurface": "#223057",
+    "inversePrimary": "#FFFFFF"
+  }
+}

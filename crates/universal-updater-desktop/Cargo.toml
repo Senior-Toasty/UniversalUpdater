@@ -6,6 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Senior-Toasty/UniversalUpdater"
+documentation = "https://docs.rs/universal-updater-desktop"
+keywords = ["updater", "desktop", "windows", "linux", "macos"]
+categories = ["os", "network-programming"]
 
 [lib]
 name = "universal_updater_desktop"

@@ -1,0 +1,30 @@
+[package]
+name = "universal-themes-core"
+description = "Independent cross-platform theme catalogue and WCAG contrast resolution SDK (84 base themes + No Way Home Light/Dark/Third/System variants)"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "Apache-2.0"
+repository = "https://github.com/Senior-Toasty/UniversalUpdater"
+homepage = "https://github.com/Senior-Toasty/UniversalUpdater"
+documentation = "https://docs.rs/universal-themes-core"
+readme = "README.md"
+keywords = ["theme", "palette", "color", "wcag", "design-tokens"]
+categories = ["gui", "config"]
+include = [
+    "Cargo.toml",
+    "README.md",
+    "CHANGELOG.md",
+    "src/**",
+    "catalog/**",
+    "examples/**",
+    "tests/**",
+]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[lints]
+workspace = true

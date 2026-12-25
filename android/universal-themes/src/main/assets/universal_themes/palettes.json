@@ -1,0 +1,792 @@
+[
+  {
+    "name": "Electric",
+    "category": "Named",
+    "primary": "#1B4FE4",
+    "accent": "#FF4757",
+    "background": "#FFE100",
+    "surface": "#00E59B",
+    "text": "#0D0D0D",
+    "_meta": "A1a requester-supplied five-color palette; roles mapped by relative lightness/darkness."
+  },
+  {
+    "name": "Coastal Edit",
+    "category": "Named",
+    "primary": "#E8D5B7",
+    "accent": "#2A7B9B",
+    "background": "#F2F7F5",
+    "surface": "#E8D5B7",
+    "text": "#2A7B9B",
+    "_meta": "A1a requester-supplied five-color palette; roles mapped by relative lightness/darkness."
+  },
+  {
+    "name": "Citrus Grove",
+    "category": "Named",
+    "primary": "#FF8A1E",
+    "accent": "#B6D94C",
+    "background": "#FFF6E0",
+    "surface": "#B6D94C",
+    "text": "#262220",
+    "_meta": "A1a requester-supplied five-color palette; roles mapped by relative lightness/darkness."
+  },
+  {
+    "name": "Monsoon",
+    "category": "Named",
+    "primary": "#2C3E76",
+    "accent": "#6E7B8B",
+    "background": "#EDF1F2",
+    "surface": "#6E7B8B",
+    "text": "#1A1F26",
+    "_meta": "A1a requester-supplied five-color palette; roles mapped by relative lightness/darkness."
+  },
+  {
+    "name": "Harvest Table",
+    "category": "Named",
+    "primary": "#D9762B",
+    "accent": "#E8C77E",
+    "background": "#FAF3E3",
+    "surface": "#E8C77E",
+    "text": "#3B2A21",
+    "_meta": "A1a requester-supplied five-color palette; roles mapped by relative lightness/darkness."
+  },
+  {
+    "name": "Royal Court",
+    "category": "Named",
+    "primary": "#6A2C91",
+    "accent": "#D7A33E",
+    "background": "#F4EFE2",
+    "surface": "#D7A33E",
+    "text": "#1B1620",
+    "_meta": "A1a requester-supplied five-color palette; roles mapped by relative lightness/darkness."
+  },
+  {
+    "name": "Tidewater",
+    "category": "Named",
+    "primary": "#0E5C5C",
+    "accent": "#8FD9C4",
+    "background": "#E8DCC0",
+    "surface": "#8FD9C4",
+    "text": "#102A3B",
+    "_meta": "A1a requester-supplied five-color palette; roles mapped by relative lightness/darkness."
+  },
+  {
+    "name": "Ashfall",
+    "category": "Named",
+    "primary": "#8A8784",
+    "accent": "#D9612B",
+    "background": "#EDE6DA",
+    "surface": "#8A8784",
+    "text": "#211E1C",
+    "_meta": "A1a requester-supplied five-color palette; roles mapped by relative lightness/darkness."
+  },
+  {
+    "name": "Frostline",
+    "category": "Named",
+    "primary": "#C9E4F2",
+    "accent": "#4F6B7A",
+    "background": "#F7FAFB",
+    "surface": "#C9E4F2",
+    "text": "#2C3A42",
+    "_meta": "A1a requester-supplied five-color palette; roles mapped by relative lightness/darkness."
+  },
+  {
+    "name": "Solar Flare",
+    "category": "Duo/Gradient",
+    "primary": "#FFAA00",
+    "accent": "#E8003A",
+    "background": "#68001A",
+    "surface": "#970026",
+    "text": "#FFE7B8",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Neon Tide",
+    "category": "Duo/Gradient",
+    "primary": "#00F5AA",
+    "accent": "#3B00FF",
+    "background": "#1B0073",
+    "surface": "#2600A6",
+    "text": "#B8FCE7",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Dusk",
+    "category": "Duo/Gradient",
+    "primary": "#FF5CBA",
+    "accent": "#2B00FF",
+    "background": "#130073",
+    "surface": "#1C00A6",
+    "text": "#FFD1EC",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Berry Glow",
+    "category": "Duo/Gradient",
+    "primary": "#9333EA",
+    "accent": "#FB7185",
+    "background": "#421769",
+    "surface": "#602198",
+    "text": "#FED7DD",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Cotton Candy",
+    "category": "Duo/Gradient",
+    "primary": "#7AA8FF",
+    "accent": "#FF9AEF",
+    "background": "#374C73",
+    "surface": "#4F6DA6",
+    "text": "#FFE3FB",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Golden Ember",
+    "category": "Duo/Gradient",
+    "primary": "#FACC15",
+    "accent": "#F97316",
+    "background": "#70340A",
+    "surface": "#A24B0E",
+    "text": "#FEF1BD",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Aqua Depth",
+    "category": "Duo/Gradient",
+    "primary": "#0F766E",
+    "accent": "#22D3EE",
+    "background": "#073531",
+    "surface": "#0A4D48",
+    "text": "#C1F3FA",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Royal Flame",
+    "category": "Duo/Gradient",
+    "primary": "#DB2777",
+    "accent": "#DC2626",
+    "background": "#631111",
+    "surface": "#8F1919",
+    "text": "#F5C3D9",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Dark Scarlet",
+    "category": "Duo/Gradient",
+    "primary": "#4F0715",
+    "accent": "#781728",
+    "background": "#240309",
+    "surface": "#33050E",
+    "text": "#D9BEC3",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Carmine Slate",
+    "category": "Duo/Gradient",
+    "primary": "#982930",
+    "accent": "#39544B",
+    "background": "#1A2622",
+    "surface": "#253731",
+    "text": "#E2C3C5",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Glacier Slate",
+    "category": "Duo/Gradient",
+    "primary": "#619BB6",
+    "accent": "#BAD7E1",
+    "background": "#2C4652",
+    "surface": "#3F6576",
+    "text": "#ECF4F7",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Thistle",
+    "category": "Duo/Gradient",
+    "primary": "#DEC2DB",
+    "accent": "#5B62B3",
+    "background": "#292C51",
+    "surface": "#3B4074",
+    "text": "#F6EEF5",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Stormy Teal",
+    "category": "Duo/Gradient",
+    "primary": "#32707C",
+    "accent": "#A8371C",
+    "background": "#4C190D",
+    "surface": "#6D2412",
+    "text": "#F3EEEB",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Noir Oat",
+    "category": "Duo/Gradient",
+    "primary": "#060D0C",
+    "accent": "#F0EDE5",
+    "background": "#FAF9F6",
+    "surface": "#FCFCFA",
+    "text": "#060D0C",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Chestnut Tan",
+    "category": "Duo/Gradient",
+    "primary": "#6A3428",
+    "accent": "#CFB882",
+    "background": "#301712",
+    "surface": "#45221A",
+    "text": "#F2EBDC",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Brown Sugar",
+    "category": "Duo/Gradient",
+    "primary": "#3D2C22",
+    "accent": "#BB734B",
+    "background": "#1B140F",
+    "surface": "#281D16",
+    "text": "#ECD8CD",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Graphite Gold",
+    "category": "Duo/Gradient",
+    "primary": "#323232",
+    "accent": "#FFDB00",
+    "background": "#161616",
+    "surface": "#202020",
+    "text": "#FFF5B8",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Jasmine",
+    "category": "Duo/Gradient",
+    "primary": "#F8DE7F",
+    "accent": "#3A393F",
+    "background": "#1A1A1C",
+    "surface": "#262529",
+    "text": "#FDF6DB",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Midnight Blue",
+    "category": "Duo/Gradient",
+    "primary": "#001F7B",
+    "accent": "#FFBA09",
+    "background": "#000E37",
+    "surface": "#001450",
+    "text": "#FFECBA",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Forest Glow",
+    "category": "Duo/Gradient",
+    "primary": "#01210A",
+    "accent": "#A8FF00",
+    "background": "#E1FFA6",
+    "surface": "#EFFFD1",
+    "text": "#01210A",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Deep Forest",
+    "category": "Duo/Gradient",
+    "primary": "#014726",
+    "accent": "#FFCF00",
+    "background": "#002011",
+    "surface": "#012E19",
+    "text": "#FFF2B8",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Crimson Cream",
+    "category": "Special",
+    "primary": "#AB1509",
+    "accent": "#FFF8D2",
+    "background": "#FFFDEF",
+    "surface": "#FFFEF7",
+    "text": "#AB1509",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Matcha Honey",
+    "category": "Duo/Gradient",
+    "primary": "#9CA763",
+    "accent": "#F1E8C7",
+    "background": "#FAF7EB",
+    "surface": "#FCFBF5",
+    "text": "#1A1A1A",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Coffee Bean",
+    "category": "Duo/Gradient",
+    "primary": "#2E0D14",
+    "accent": "#EFE1D5",
+    "background": "#F9F4F0",
+    "surface": "#FCFAF7",
+    "text": "#2E0D14",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Mocha Berry",
+    "category": "Duo/Gradient",
+    "primary": "#784955",
+    "accent": "#FAEDDB",
+    "background": "#FDF9F2",
+    "surface": "#FEFCF9",
+    "text": "#784955",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Twilight",
+    "category": "Duo/Gradient",
+    "primary": "#564A96",
+    "accent": "#B75F67",
+    "background": "#272144",
+    "surface": "#383062",
+    "text": "#EBD2D4",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Plum Dusk",
+    "category": "Duo/Gradient",
+    "primary": "#240A30",
+    "accent": "#FFDCF0",
+    "background": "#FFF3FA",
+    "surface": "#FFF9FC",
+    "text": "#240A30",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Magenta",
+    "category": "Duo/Gradient",
+    "primary": "#4B0C37",
+    "accent": "#C8005A",
+    "background": "#220519",
+    "surface": "#310824",
+    "text": "#F0B8D1",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Rich Purple",
+    "category": "Duo/Gradient",
+    "primary": "#720065",
+    "accent": "#FDF9B6",
+    "background": "#FEFDE5",
+    "surface": "#FFFEF2",
+    "text": "#720065",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Royal Purple",
+    "category": "Duo/Gradient",
+    "primary": "#460B6A",
+    "accent": "#FFFBFF",
+    "background": "#FFFEFF",
+    "surface": "#FFFEFF",
+    "text": "#460B6A",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Deep Navy",
+    "category": "Duo/Gradient",
+    "primary": "#001935",
+    "accent": "#2FE8FF",
+    "background": "#000B18",
+    "surface": "#001022",
+    "text": "#C5F9FF",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Teal Forest",
+    "category": "Duo/Gradient",
+    "primary": "#184E50",
+    "accent": "#184E50",
+    "background": "#0B2324",
+    "surface": "#103334",
+    "text": "#BECDCE",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Sage Olive",
+    "category": "Duo/Gradient",
+    "primary": "#B2B49C",
+    "accent": "#B2B49C",
+    "background": "#505146",
+    "surface": "#747565",
+    "text": "#E9EAE3",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Old Rose",
+    "category": "Duo/Gradient",
+    "primary": "#E19AA6",
+    "accent": "#FAF0EA",
+    "background": "#FDFAF8",
+    "surface": "#FEFCFB",
+    "text": "#1A1A1A",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Onyx Olive",
+    "category": "Duo/Gradient",
+    "primary": "#13140E",
+    "accent": "#838236",
+    "background": "#090906",
+    "surface": "#0C0D09",
+    "text": "#F6F5F2",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Fiery Rose",
+    "category": "Duo/Gradient",
+    "primary": "#FF4D73",
+    "accent": "#00181B",
+    "background": "#000B0C",
+    "surface": "#001012",
+    "text": "#FFCDD8",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Amber Navy",
+    "category": "Duo/Gradient",
+    "primary": "#FFB268",
+    "accent": "#001E37",
+    "background": "#000D19",
+    "surface": "#001424",
+    "text": "#FFE9D5",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Sangria",
+    "category": "Duo/Gradient",
+    "primary": "#C0392B",
+    "accent": "#080205",
+    "background": "#040102",
+    "surface": "#050103",
+    "text": "#EDC8C4",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Cyan Spark",
+    "category": "Duo/Gradient",
+    "primary": "#00D4FF",
+    "accent": "#00D4FF",
+    "background": "#005F73",
+    "surface": "#008AA6",
+    "text": "#B8F3FF",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Near Black",
+    "category": "Duo/Gradient",
+    "primary": "#1A0508",
+    "accent": "#1A0508",
+    "background": "#0C0204",
+    "surface": "#110305",
+    "text": "#BFB9BA",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Copper Blaze",
+    "category": "Duo/Gradient",
+    "primary": "#B5651D",
+    "accent": "#3A1A0A",
+    "background": "#1A0C04",
+    "surface": "#261106",
+    "text": "#EAD4C0",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Velvet Plum",
+    "category": "Duo/Gradient",
+    "primary": "#5A2A5C",
+    "accent": "#1A0E1C",
+    "background": "#0C060D",
+    "surface": "#110912",
+    "text": "#D1C3D1",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Seaglass Drift",
+    "category": "Duo/Gradient",
+    "primary": "#6FBFA0",
+    "accent": "#1C3D3A",
+    "background": "#0D1B1A",
+    "surface": "#122826",
+    "text": "#D7EDE4",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Crimson Veil",
+    "category": "Duo/Gradient",
+    "primary": "#8B1E3F",
+    "accent": "#2B0A12",
+    "background": "#130408",
+    "surface": "#1C060C",
+    "text": "#DFC0C9",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Honeycomb",
+    "category": "Duo/Gradient",
+    "primary": "#F4B400",
+    "accent": "#7A4E00",
+    "background": "#372300",
+    "surface": "#4F3300",
+    "text": "#FCEAB8",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Inkwell",
+    "category": "Duo/Gradient",
+    "primary": "#2E2B5F",
+    "accent": "#0B0A1A",
+    "background": "#05040C",
+    "surface": "#070611",
+    "text": "#C4C4D2",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Rosewater Fog",
+    "category": "Duo/Gradient",
+    "primary": "#E8B4BC",
+    "accent": "#5C3A40",
+    "background": "#291A1D",
+    "surface": "#3C262A",
+    "text": "#F9EAEC",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Verdant Spark",
+    "category": "Duo/Gradient",
+    "primary": "#2E8B57",
+    "accent": "#0D2914",
+    "background": "#061209",
+    "surface": "#081B0D",
+    "text": "#C4DFD0",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Amber Trail",
+    "category": "Duo/Gradient",
+    "primary": "#C8851A",
+    "accent": "#4A2E0A",
+    "background": "#211504",
+    "surface": "#301E06",
+    "text": "#F0DDBF",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Glacier Pulse",
+    "category": "Duo/Gradient",
+    "primary": "#7FB3D5",
+    "accent": "#1A3A4A",
+    "background": "#0C1A21",
+    "surface": "#112630",
+    "text": "#DBEAF3",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Wildfire",
+    "category": "Duo/Gradient",
+    "primary": "#FF4E00",
+    "accent": "#8E0000",
+    "background": "#400000",
+    "surface": "#5C0000",
+    "text": "#FFCDB8",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Lagoon Drift",
+    "category": "Duo/Gradient",
+    "primary": "#00A8A8",
+    "accent": "#003C3C",
+    "background": "#001B1B",
+    "surface": "#002727",
+    "text": "#B8E7E7",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Stormfront",
+    "category": "Duo/Gradient",
+    "primary": "#4A5A6A",
+    "accent": "#0E141A",
+    "background": "#06090C",
+    "surface": "#090D11",
+    "text": "#CCD1D5",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Midnight Garnet",
+    "category": "Duo/Gradient",
+    "primary": "#6B0F1A",
+    "accent": "#19060C",
+    "background": "#0B0305",
+    "surface": "#100408",
+    "text": "#D6BCBF",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Frosted Lilac",
+    "category": "Duo/Gradient",
+    "primary": "#C9B6E4",
+    "accent": "#3A2C5C",
+    "background": "#1A1429",
+    "surface": "#261D3C",
+    "text": "#F0EBF7",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Brass Ink",
+    "category": "Duo/Gradient",
+    "primary": "#B08D57",
+    "accent": "#1A1A2E",
+    "background": "#0C0C15",
+    "surface": "#11111E",
+    "text": "#E9DFD0",
+    "_meta": "A1b derived roles: lighter supplied anchor tends toward surface/background, darker supplied anchor toward text/primary; contrast checked against a WCAG-AA-ish minimum."
+  },
+  {
+    "name": "Level Crossing",
+    "category": "Train/Transit",
+    "primary": "#D9B300",
+    "accent": "#1A1A1A",
+    "background": "#0D0D0D",
+    "surface": "#1C1C1C",
+    "text": "#F5F1DC"
+  },
+  {
+    "name": "Ballast Blue",
+    "category": "Train/Transit",
+    "primary": "#3B5E8A",
+    "accent": "#E8B93B",
+    "background": "#0F1A26",
+    "surface": "#182B3D",
+    "text": "#EAF0F5"
+  },
+  {
+    "name": "Express Emerald",
+    "category": "Train/Transit",
+    "primary": "#1E6B4A",
+    "accent": "#E8B93B",
+    "background": "#0A1A12",
+    "surface": "#123322",
+    "text": "#E7F5EC"
+  },
+  {
+    "name": "Sidewinder Silver",
+    "category": "Train/Transit",
+    "primary": "#B8BCC0",
+    "accent": "#C8481E",
+    "background": "#14161A",
+    "surface": "#1F2226",
+    "text": "#F0F1F2"
+  },
+  {
+    "name": "Transit Cyan",
+    "category": "Train/Transit",
+    "primary": "#1E8A9B",
+    "accent": "#F2D93B",
+    "background": "#0A1E22",
+    "surface": "#123840",
+    "text": "#E7F5F7"
+  },
+  {
+    "name": "Signal Violet",
+    "category": "Train/Transit",
+    "primary": "#4A2B6B",
+    "accent": "#E8B93B",
+    "background": "#12081A",
+    "surface": "#1F1230",
+    "text": "#EFE7F5"
+  },
+  {
+    "name": "Electric Line",
+    "category": "Train/Transit",
+    "primary": "#2C9BE8",
+    "accent": "#E8B93B",
+    "background": "#081826",
+    "surface": "#0F2A3D",
+    "text": "#E5F2FA"
+  },
+  {
+    "name": "Night Platform",
+    "category": "Train/Transit",
+    "primary": "#2A3A5A",
+    "accent": "#E8B93B",
+    "background": "#0A1220",
+    "surface": "#132038",
+    "text": "#E9EEF7"
+  },
+  {
+    "name": "Freight Orange",
+    "category": "Train/Transit",
+    "primary": "#D9622C",
+    "accent": "#2C3E6B",
+    "background": "#1A0F08",
+    "surface": "#26170E",
+    "text": "#F7EAE1"
+  },
+  {
+    "name": "Yard Fog",
+    "category": "Train/Transit",
+    "primary": "#8A939B",
+    "accent": "#D9762B",
+    "background": "#14161A",
+    "surface": "#1F2226",
+    "text": "#EEEFF0"
+  },
+  {
+    "name": "Depot Fluorescent",
+    "category": "Train/Transit",
+    "primary": "#D9E8A3",
+    "accent": "#3B5E6B",
+    "background": "#12140E",
+    "surface": "#1E2117",
+    "text": "#EEF2E4"
+  },
+  {
+    "name": "Deep Sea",
+    "category": "Cool",
+    "primary": "#0A3A4A",
+    "accent": "#3BC8B5",
+    "background": "#050F14",
+    "surface": "#0E222A",
+    "text": "#E5F2F0",
+    "_meta": "A3 requester gave names; prior-session hex derivation used as supplied in Appendix A."
+  },
+  {
+    "name": "Cherry Blossom",
+    "category": "Warm",
+    "primary": "#E8A3B5",
+    "accent": "#5C4A3A",
+    "background": "#FCEFF2",
+    "surface": "#FFFFFF",
+    "text": "#3A262B",
+    "_meta": "Restored with exact primary/accent/background/surface hexes from docs/palette-contact-before.png and docs/palette-contact-after.png; text colour chosen for >= 4.5:1 contrast (text swatch not rendered on contact sheets). Exempt from near-duplicate rule."
+  },
+  {
+    "name": "Boipelo's Pick",
+    "category": "Special",
+    "primary": "#E8F5FF",
+    "accent": "#0050D8",
+    "background": "#F7FCFF",
+    "surface": "#FBFDFF",
+    "text": "#0F1F3A",
+    "_meta": "Restored with exact primary/accent/background/surface hexes from docs/palette-contact-before.png and docs/palette-contact-after.png; text colour chosen for >= 4.5:1 contrast (text swatch not rendered on contact sheets). Exempt from near-duplicate rule."
+  },
+  {
+    "id": "palette_no_way_home",
+    "name": "No Way Home",
+    "category": "Special",
+    "primary": "#D62828",
+    "accent": "#F9A825",
+    "background": "#FFD9C9",
+    "surface": "#E8A0A8",
+    "text": "#2B090C",
+    "_meta": "Original red, amber, and peach theme with a spider emblem and subtle procedural geometric web pattern. The stable id is retained for saved preferences. No third-party branding, names, or character art."
+  }
+]
