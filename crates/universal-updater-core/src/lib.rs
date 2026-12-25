@@ -8,7 +8,9 @@
 //! - Versioned JSON update manifests with deterministic Ed25519 verification ([`manifest`]).
 //! - Pluggable provider interface with GitHub Releases support ([`provider`]).
 //! - Secure streaming download engine with resume, retries, and cancellation ([`download`]).
-//! - Explicit 11-state lifecycle machine and event stream ([`state`]).
+//! - Explicit lifecycle state machine and event stream ([`state`], [`events`]).
+//! - Durable platform-independent session persistence and recovery ([`session`]).
+//! - Central asynchronous [`UpdateOrchestrator`] ([`orchestrator`]).
 //! - High-level [`Updater`] facade ([`updater`]).
 //!
 //! This crate has **no** UI or theme dependencies and never automatically
@@ -16,11 +18,14 @@
 
 pub mod download;
 pub mod error;
+pub mod events;
 pub mod manifest;
+pub mod orchestrator;
 pub mod platform;
 pub mod policy;
 pub mod provider;
 pub mod security;
+pub mod session;
 pub mod state;
 pub mod updater;
 pub mod version;
@@ -32,9 +37,17 @@ pub use download::{
     discover_recoverable_downloads, verify_downloaded_asset, verify_file_integrity,
 };
 pub use error::{ErrorKind, Result, UpdaterError};
+pub use events::{
+    DEFAULT_EVENT_QUEUE_CAPACITY, EventBus, EventEnvelope, EventSubscription, OrchestratorEvent,
+    SessionId, error_kind_label,
+};
 pub use manifest::{
     AntiReplayState, MANIFEST_SCHEMA_VERSION, ManifestExpectation, ManifestPayload, SignedManifest,
     VerifiedManifest, verify_manifest, verify_manifest_json,
+};
+pub use orchestrator::{
+    DEFAULT_SESSION_TTL, OrchestratedCheckOutcome, UpdateOrchestrator, UpdateOrchestratorBuilder,
+    is_recoverable_error_kind,
 };
 pub use platform::{Architecture, Platform, PlatformTarget, select_asset_for_target};
 pub use policy::{
@@ -50,6 +63,11 @@ pub use security::{
     MAX_REDIRECTS, TrustedKeyStore, UrlPolicy, compute_file_sha256, constant_time_eq,
     decode_hex_fixed, encode_hex, is_same_origin, redact_url, sanitize_asset_filename, sha256_hex,
     verify_sha256_hex,
+};
+pub use session::{
+    CleanupReport, FileSessionStore, LoadedSessionEntry, MAX_SESSION_FILE_BYTES,
+    PersistedArtifactRecord, PersistedErrorRecord, PersistedUpdateSession, RecoveryOutcome,
+    SESSION_SCHEMA_VERSION, SessionStore, VerifiedUpdateArtifact,
 };
 pub use state::{UpdateEvent, UpdateState, UpdateStateMachine};
 pub use updater::{UpdateCheckOutcome, Updater, UpdaterBuilder, UpdaterConfig};

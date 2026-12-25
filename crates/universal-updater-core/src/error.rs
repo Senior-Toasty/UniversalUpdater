@@ -31,6 +31,12 @@ pub enum ErrorKind {
     InsufficientStorage,
     /// Local filesystem I/O failure.
     Storage,
+    /// Durable session persistence failure.
+    Persistence,
+    /// Interrupted session recovery failure.
+    Recovery,
+    /// Conflicting concurrent update operation rejected.
+    Concurrency,
     /// Operation was paused with partial data preserved for resume.
     Paused,
     /// Operation was cancelled by the caller.
@@ -225,6 +231,18 @@ pub enum UpdaterError {
     #[error("provider not configured: {0}")]
     ProviderNotFound(String),
 
+    /// Durable update-session persistence failed or encountered corrupt data.
+    #[error("persistence error: {0}")]
+    Persistence(String),
+
+    /// Recovering an interrupted update session failed.
+    #[error("recovery error: {0}")]
+    Recovery(String),
+
+    /// Another conflicting update operation is already in progress.
+    #[error("operation already in progress: {0}")]
+    OperationInProgress(String),
+
     /// Operation requires an update candidate that is not currently present.
     #[error("update precondition failed: {0}")]
     PreconditionFailed(String),
@@ -262,6 +280,9 @@ impl UpdaterError {
             Self::Timeout(_) => ErrorKind::Timeout,
             Self::InsufficientStorage { .. } => ErrorKind::InsufficientStorage,
             Self::Storage(_) => ErrorKind::Storage,
+            Self::Persistence(_) => ErrorKind::Persistence,
+            Self::Recovery(_) => ErrorKind::Recovery,
+            Self::OperationInProgress(_) => ErrorKind::Concurrency,
             Self::Paused => ErrorKind::Paused,
             Self::Cancelled => ErrorKind::Cancelled,
             Self::InvalidStateTransition { .. } => ErrorKind::StateTransition,

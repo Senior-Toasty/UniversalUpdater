@@ -33,6 +33,12 @@ pub enum UpdateState {
     Verifying,
     /// Asset passed cryptographic verification and is ready for OS-authorized install handoff.
     Verified,
+    /// Verified artifact and metadata are staged and ready for the platform adapter to initiate installation.
+    ReadyForInstallation,
+    /// Platform adapter has started an OS-authorized installation flow.
+    InstallationPending,
+    /// Platform adapter reported successful completion of installation.
+    Completed,
     /// Most recent operation failed with a classified error.
     Failed,
     /// Most recent operation was cancelled by the caller.
@@ -53,6 +59,9 @@ impl UpdateState {
             Self::Downloaded => "downloaded",
             Self::Verifying => "verifying",
             Self::Verified => "verified",
+            Self::ReadyForInstallation => "ready_for_installation",
+            Self::InstallationPending => "installation_pending",
+            Self::Completed => "completed",
             Self::Failed => "failed",
             Self::Cancelled => "cancelled",
         }
@@ -62,8 +71,9 @@ impl UpdateState {
     #[must_use]
     pub fn can_transition_to(&self, next: Self) -> bool {
         use UpdateState::{
-            Cancelled, Checking, DownloadPaused, Downloaded, Downloading, Failed, Idle, UpToDate,
-            UpdateAvailable, Verified, Verifying,
+            Cancelled, Checking, Completed, DownloadPaused, Downloaded, Downloading, Failed, Idle,
+            InstallationPending, ReadyForInstallation, UpToDate, UpdateAvailable, Verified,
+            Verifying,
         };
 
         matches!(
@@ -82,7 +92,16 @@ impl UpdateState {
                 | (DownloadPaused, Downloading | Cancelled | Failed | Idle)
                 | (Downloaded, Verifying | Failed | Cancelled)
                 | (Verifying, Verified | Failed | Cancelled)
-                | (Verified, Checking | Idle)
+                | (
+                    Verified,
+                    ReadyForInstallation | Checking | Idle | Failed | Cancelled
+                )
+                | (
+                    ReadyForInstallation,
+                    InstallationPending | Checking | Idle | Failed | Cancelled
+                )
+                | (InstallationPending, Completed | Failed | Cancelled)
+                | (Completed, Checking | Idle)
                 | (Failed, Checking | Downloading | Idle)
                 | (Cancelled, Checking | Downloading | Idle)
         )
@@ -92,8 +111,9 @@ impl UpdateState {
     #[must_use]
     pub fn allowed_next_states(&self) -> &'static [Self] {
         use UpdateState::{
-            Cancelled, Checking, DownloadPaused, Downloaded, Downloading, Failed, Idle, UpToDate,
-            UpdateAvailable, Verified, Verifying,
+            Cancelled, Checking, Completed, DownloadPaused, Downloaded, Downloading, Failed, Idle,
+            InstallationPending, ReadyForInstallation, UpToDate, UpdateAvailable, Verified,
+            Verifying,
         };
 
         match self {
@@ -105,10 +125,28 @@ impl UpdateState {
             Self::DownloadPaused => &[Downloading, Cancelled, Failed, Idle],
             Self::Downloaded => &[Verifying, Failed, Cancelled],
             Self::Verifying => &[Verified, Failed, Cancelled],
-            Self::Verified => &[Checking, Idle],
+            Self::Verified => &[ReadyForInstallation, Checking, Idle, Failed, Cancelled],
+            Self::ReadyForInstallation => &[InstallationPending, Checking, Idle, Failed, Cancelled],
+            Self::InstallationPending => &[Completed, Failed, Cancelled],
+            Self::Completed => &[Checking, Idle],
             Self::Failed => &[Checking, Downloading, Idle],
             Self::Cancelled => &[Checking, Downloading, Idle],
         }
+    }
+
+    /// Returns `true` if this state represents an active in-flight operation.
+    #[must_use]
+    pub fn is_busy(&self) -> bool {
+        matches!(self, Self::Checking | Self::Downloading | Self::Verifying)
+    }
+
+    /// Returns `true` if this state is a terminal outcome for a single update session.
+    #[must_use]
+    pub fn is_terminal(&self) -> bool {
+        matches!(
+            self,
+            Self::UpToDate | Self::Completed | Self::Failed | Self::Cancelled
+        )
     }
 }
 
@@ -235,5 +273,19 @@ impl UpdateStateMachine {
     /// Resets the machine back to [`UpdateState::Idle`] when allowed by the transition matrix.
     pub fn reset(&mut self) -> Result<UpdateEvent> {
         self.transition(UpdateState::Idle)
+    }
+
+    /// Restores the state machine to a validated persisted state after recovery.
+    ///
+    /// Note: callers MUST never restore [`UpdateState::Verified`],
+    /// [`UpdateState::ReadyForInstallation`], or [`UpdateState::InstallationPending`]
+    /// without independently re-verifying the manifest and artifact integrity first.
+    pub fn restore(&mut self, state: UpdateState, last_error: Option<(ErrorKind, String)>) {
+        self.state = state;
+        self.last_error = if state == UpdateState::Failed {
+            last_error
+        } else {
+            None
+        };
     }
 }

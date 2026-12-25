@@ -489,6 +489,14 @@ impl Updater {
                     release_notes: payload.release_notes.clone(),
                 });
             }
+            UpdateEligibility::RejectedDowngrade => {
+                let err = UpdaterError::DowngradeRejected {
+                    current: self.installed_version.to_string(),
+                    candidate: payload.version.to_string(),
+                };
+                self.fail_emit(&err).await;
+                return Err(err);
+            }
             _ => {
                 self.transition_emit(UpdateState::UpToDate).await?;
             }
