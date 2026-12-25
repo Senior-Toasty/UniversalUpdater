@@ -146,15 +146,20 @@ impl UrlPolicy {
             .filter(|h| !h.is_empty())
             .ok_or_else(|| UpdaterError::InvalidUrl("URL must have a valid host".to_owned()))?;
         let host_lower = host.to_ascii_lowercase();
+        let host_normalized = host_lower.trim_end_matches('.');
 
-        if self.block_metadata_endpoints && is_blocked_metadata_or_unspecified_host(&host_lower) {
+        if self.block_metadata_endpoints
+            && is_blocked_metadata_or_unspecified_host(host_normalized)
+        {
             return Err(UpdaterError::InvalidUrl(
                 "URL host is a forbidden metadata or unspecified endpoint".to_owned(),
             ));
         }
 
         if let Some(ref allowlist) = self.allowed_hosts
-            && !allowlist.iter().any(|allowed| allowed == &host_lower)
+            && !allowlist
+                .iter()
+                .any(|allowed| allowed.to_ascii_lowercase().trim_end_matches('.') == host_normalized)
         {
             return Err(UpdaterError::InvalidUrl(format!(
                 "URL host '{}' is not in the configured allowlist",
@@ -215,7 +220,8 @@ fn is_blocked_metadata_or_unspecified_host(host_lower: &str) -> bool {
     let bare = host_lower
         .strip_prefix('[')
         .and_then(|s| s.strip_suffix(']'))
-        .unwrap_or(host_lower);
+        .unwrap_or(host_lower)
+        .trim_end_matches('.');
 
     if matches!(
         bare,
@@ -231,13 +237,13 @@ fn is_blocked_metadata_or_unspecified_host(host_lower: &str) -> bool {
 
     if let Ok(ip) = bare.parse::<IpAddr>() {
         return match ip {
-            IpAddr::V4(v4) => v4.is_unspecified() || v4.is_link_local() || v4.is_broadcast(),
+            IpAddr::V4(v4) => v4.octets()[0] == 0 || v4.is_link_local() || v4.is_broadcast(),
             IpAddr::V6(v6) => {
                 v6.is_unspecified()
                     || (v6.segments()[0] & 0xffc0) == 0xfe80
-                    || v6
-                        .to_ipv4_mapped()
-                        .is_some_and(|v4| v4.is_unspecified() || v4.is_link_local())
+                    || v6.to_ipv4_mapped().is_some_and(|v4| {
+                        v4.octets()[0] == 0 || v4.is_link_local() || v4.is_broadcast()
+                    })
             }
         };
     }
@@ -305,12 +311,21 @@ pub fn sanitize_diagnostic_text(raw: &str, max_len: usize) -> String {
 
 fn redact_credential_substrings(input: &str) -> String {
     let prefixes = [
+        "proxy-authorization:",
+        "authorization:",
         "bearer ",
+        "basic ",
         "private-token:",
         "private-token=",
+        "x-api-key:",
+        "x-api-key=",
         "access_token=",
+        "client_secret=",
+        "api_key=",
+        "apikey=",
+        "password=",
+        "secret=",
         "token=",
-        "authorization:",
     ];
     let mut out = input.to_owned();
     let mut cursor = 0usize;
@@ -321,11 +336,12 @@ fn redact_credential_substrings(input: &str) -> String {
         }
         let next = prefixes
             .iter()
-            .filter_map(|p| lower[cursor..].find(p).map(|rel| (cursor + rel, p.len())))
-            .min_by_key(|(idx, _)| *idx);
-        let Some((pos, plen)) = next else {
+            .filter_map(|p| lower[cursor..].find(p).map(|rel| (cursor + rel, *p)))
+            .min_by_key(|(idx, p)| (*idx, std::cmp::Reverse(p.len())));
+        let Some((pos, prefix)) = next else {
             break;
         };
+        let plen = prefix.len();
         let mut val_start = pos + plen;
         while val_start < out.len() && out.as_bytes()[val_start].is_ascii_whitespace() {
             val_start += 1;
@@ -337,6 +353,31 @@ fn redact_credential_substrings(input: &str) -> String {
                 break;
             }
             val_end += 1;
+        }
+        // For multi-word Authorization / Proxy-Authorization headers (e.g., "Basic <cred>"
+        // or "Bearer <token>"), redact the credential token following the auth scheme as well.
+        if matches!(prefix, "authorization:" | "proxy-authorization:") && val_end > val_start {
+            let scheme = out[val_start..val_end].to_ascii_lowercase();
+            if matches!(
+                scheme.as_str(),
+                "bearer" | "basic" | "token" | "digest" | "negotiate"
+            ) {
+                let mut cred_start = val_end;
+                while cred_start < out.len() && out.as_bytes()[cred_start].is_ascii_whitespace() {
+                    cred_start += 1;
+                }
+                let mut cred_end = cred_start;
+                while cred_end < out.len() {
+                    let b = out.as_bytes()[cred_end];
+                    if b.is_ascii_whitespace() || matches!(b, b'&' | b';' | b',' | b'"' | b'\'') {
+                        break;
+                    }
+                    cred_end += 1;
+                }
+                if cred_end > cred_start {
+                    val_end = cred_end;
+                }
+            }
         }
         if val_end > val_start && &out[val_start..val_end] != "[REDACTED]" {
             out.replace_range(val_start..val_end, "[REDACTED]");

@@ -217,11 +217,15 @@ public final class ApplePlatformAdapter: Sendable {
     }
 
     #if canImport(Security) && os(macOS)
-    /// Read-only code-signature verification for macOS app bundles/binaries.
+    /// Read-only static code-signature self-consistency check for macOS app/bundle artifacts.
+    ///
+    /// Security note: this check uses a `nil` designated requirement and does NOT validate
+    /// `.dmg` images, `.pkg` installer signatures (`pkgutil --check-signature`), team ID /
+    /// Developer ID authority, or Gatekeeper notarization. See `docs/SECURITY_ACCEPTED_RISKS.md`.
     /// Never bypasses Gatekeeper, strips quarantine attributes, or invokes installers.
     private static func verifyCodeSignatureIfApplicable(fileURL: URL) throws {
         let ext = fileURL.pathExtension.lowercased()
-        guard ext == "app" || ext == "bundle" || ext == "pkg" else {
+        guard ext == "app" || ext == "bundle" else {
             return
         }
         var staticCode: SecStaticCode?

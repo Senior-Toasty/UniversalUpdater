@@ -72,13 +72,14 @@ impl MacosCompatibilityAdapter {
     pub fn from_env(app_id: &str) -> DesktopResult<Self> {
         let home = std::env::var("HOME")
             .map_err(|_| DesktopError::Validation("HOME environment variable is not set".to_owned()))?;
-        let paths = resolve_macos_paths_from_home(app_id, &home)?;
+        let safe_app = sanitize_app_id(app_id)?;
+        let paths = resolve_macos_paths_from_home(&safe_app, &home)?;
         let arch = match std::env::consts::ARCH {
             "aarch64" | "arm64" => Architecture::Arm64,
             "x86_64" => Architecture::X86_64,
             _ => Architecture::Universal,
         };
-        Ok(Self::with_parts(app_id.to_owned(), arch, paths))
+        Ok(Self::with_parts(safe_app, arch, paths))
     }
 
     /// Constructs a macOS compatibility adapter with explicit architecture and paths.

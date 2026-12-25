@@ -72,6 +72,23 @@ public final class AppleStorage: @unchecked Sendable {
     private let fileManager: FileManager
 
     public init(appId: String, baseDirectory: URL? = nil, fileManager: FileManager = .default) throws {
+        guard !appId.isEmpty,
+              appId.utf8.count <= 128,
+              appId == appId.trimmingCharacters(in: .whitespacesAndNewlines),
+              !appId.contains("/"),
+              !appId.contains("\\"),
+              !appId.contains(".."),
+              !appId.unicodeScalars.contains(where: {
+                  $0.value < 0x20 || $0.value == 0x7F ||
+                  $0.value == 0x061C || $0.value == 0x200E || $0.value == 0x200F ||
+                  (0x202A...0x202E).contains($0.value) ||
+                  (0x2066...0x2069).contains($0.value)
+              }) else {
+            throw UpdaterError(
+                kind: .security,
+                message: "invalid appId for AppleStorage directory path"
+            )
+        }
         self.fileManager = fileManager
         let base: URL
         if let baseDirectory {

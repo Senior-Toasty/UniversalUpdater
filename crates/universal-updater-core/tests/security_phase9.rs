@@ -997,7 +997,7 @@ async fn recovery_merges_anti_replay_and_rejects_replayed_or_corrupt_sessions() 
     for outcome in &outcomes {
         assert!(
             outcome.discarded && outcome.verified_artifact.is_none(),
-            "stale seq=1 or corrupt session must never be restored as ReadyToInstall: {outcome:?}"
+            "stale seq=1 or corrupt session must never be restored as ReadyForInstallation: {outcome:?}"
         );
     }
 

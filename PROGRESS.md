@@ -1,7 +1,7 @@
 # Progress
 
 ## Overall status
-<badge>Phase 9 (Advanced Security & Reliability) — Implemented & statically audited; Rust/audit/CI verification pending toolchain hosts</badge>
+<badge>Phase 10 (Independent Security Audit & Remediation) — Audited, remediated & statically checked; Rust/audit/CI/platform runtime verification pending toolchain hosts</badge>
 
 ## Completed
 - [x] **Phase 0**: Project governance, architecture direction, licensing boundary documentation.
@@ -60,8 +60,14 @@
   - **Platform adapter hardening**: redacted `Debug` on JNI/Flutter/Apple GitHub provider config DTOs; clamped bridge `event_queue_capacity` (`1..=4096`) and `max_concurrent_downloads` (`1..=8`); symlink-safe atomic `write_unit_file_atomic` in `linux.rs`; tightened `AndroidStorage.stageVerifiedArtifact`; fail-closed certificate check in `ApkInstaller.beginInstallation`; explicit symlink/regular-file checks in `ApplePlatformAdapter.validateMacOSArtifactFile`.
   - **Tests & docs**: added `crates/universal-updater-core/tests/security_phase9.rs`, `docs/SECURITY.md` (threat model, security-control matrix, key lifecycle, defaults, platform limitations, dependency audit), and updated `docs/MANIFEST_SPEC.md`, `PROGRESS.md`, `HANDOFF.md`, and `README.md`.
 
+- [x] **Phase 10 (Independent Security Audit & Remediation)** *(initial audit recorded prior to edits; confirmed actionable findings remediated & statically checked; compilation, unit tests, `cargo audit`/`cargo deny`, Android Gradle, and Swift tests require toolchain hosts)*:
+  - Audited core, download engine, orchestrator, providers, JNI/Flutter/Apple/Desktop/Android/Swift adapters, scripts, CI, and docs: 18 findings (`0` Critical, `3` High, `7` Medium, `5` Low, `3` Informational; 17 confirmed, 1 unverified supply-chain gap).
+  - Remediated multi-word `Authorization:`/`Proxy-Authorization:` & extra secret redaction (`SEC-001`), trailing-dot FQDN & `0.0.0.0/8` SSRF blocks (`SEC-002`), `Updater` & `UpdateOrchestrator` downgrade/fallback/anti-replay/concurrency/symlink hardening (`SEC-003`, `SEC-004`), `ProviderHttpClient` header/timeout/retry bounds (`SEC-006`), duplicate-key JSON guards on providers and `.part.meta` + recovery cap (`SEC-007`), CI `permissions: contents: read` (`SEC-008`), desktop handoff filename/session/absolute-`PATH`/queue-cap fixes (`SEC-009`, `SEC-014`), Android synchronous `.commit()` (`SEC-005`), Apple `appId` validation & honest `.dmg`/`.pkg` code-sign docs (`SEC-010`), desktop Windows/Linux/macOS hardening (`SEC-011`), `UserAuthorization` deserialization invariant (`SEC-012`), diagnostic sanitization & GitLab bounds (`SEC-013`), `docs/MANIFEST_SPEC.md` byte length (`SEC-016`), and stale `security_phase9.rs` label (`SEC-018`).
+  - Added regression test suites `crates/universal-updater-core/tests/security_phase10.rs` and `crates/universal-updater-desktop/tests/security_phase10.rs`.
+  - Reports: `docs/SECURITY_AUDIT_REPORT.md`, `docs/SECURITY_REMEDIATION_REPORT.md`, `docs/SECURITY_TESTING.md`, `docs/SECURITY_ACCEPTED_RISKS.md`.
+
 ## Not yet implemented / pending verification
-- [ ] Run CI matrix (`rust-core` including `security_phase9.rs` & `providers_phase8.rs`, `desktop-windows-and-linux`, `apple-xcframework-and-swift`, `android-jni-build`, `android-library`) and `cargo audit` / `cargo deny` on hosts with Rust/Xcode/Android SDK installed (current container has no `rustc`/`cargo`/`swift`/`xcodebuild`/`cargo-audit`/`cargo-deny`).
+- [ ] Run CI matrix (`rust-core` including `security_phase9.rs`, `security_phase10.rs`, `providers_phase8.rs`, `desktop-windows-and-linux`, `apple-xcframework-and-swift`, `android-jni-build`, `android-library`), generate `Cargo.lock` + `deny.toml`, pin GitHub Action SHAs, and run `cargo audit` / `cargo deny` on hosts with Rust/Xcode/Android SDK installed.
 - [ ] Finish Phase 5 `flutter/universal_updater/` Dart package, native platform plugin adapters, optional widgets, tests, and `docs/FLUTTER_INTEGRATION.md`.
 - [ ] Verify native Windows runtime behavior (Task Scheduler, Toast notifications, Explorer reveal, WOW64 detection) on a physical/CI Windows 10/11 host.
 - [ ] Verify native Linux graphical session behavior (`systemd --user`, `notify-send`, `xdg-open`, package-manager handoff prompts) on Ubuntu/Fedora/Arch desktop hosts.

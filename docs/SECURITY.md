@@ -1,4 +1,6 @@
-# UniversalUpdater Security Architecture & Threat Model (Phase 9)
+# UniversalUpdater Security Architecture & Threat Model (Phase 9 & Phase 10)
+
+> **Phase 10 Independent Audit & Remediation**: See [`SECURITY_AUDIT_REPORT.md`](./SECURITY_AUDIT_REPORT.md), [`SECURITY_REMEDIATION_REPORT.md`](./SECURITY_REMEDIATION_REPORT.md), [`SECURITY_TESTING.md`](./SECURITY_TESTING.md), and [`SECURITY_ACCEPTED_RISKS.md`](./SECURITY_ACCEPTED_RISKS.md) for the independent audit findings (`SEC-001`–`SEC-018`), fixes implemented, regression tests added, and remaining accepted risks.
 
 ## 1. Security Architecture Overview
 

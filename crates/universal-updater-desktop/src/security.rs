@@ -289,6 +289,11 @@ pub async fn verify_artifact_integrity_before_handoff(
     })?;
 
     let canon_path = validate_contained_regular_file(&artifact.path, allowed_root)?;
+    if canon_path.file_name() != Some(std::ffi::OsStr::new(&artifact.filename)) {
+        return Err(DesktopError::HandoffRejected(
+            "verified artifact filename does not match descriptor".to_owned(),
+        ));
+    }
     let meta = tokio::fs::metadata(&canon_path)
         .await
         .map_err(|e| DesktopError::Io(format!("failed to stat verified artifact: {e}")))?;
@@ -358,6 +363,9 @@ pub fn find_executable_in_path(program: &str) -> Option<PathBuf> {
     }
     let path_var = std::env::var_os("PATH")?;
     for dir in std::env::split_paths(&path_var) {
+        if !dir.is_absolute() {
+            continue;
+        }
         let candidate = dir.join(program);
         if let Ok(meta) = fs::metadata(&candidate)
             && meta.is_file()

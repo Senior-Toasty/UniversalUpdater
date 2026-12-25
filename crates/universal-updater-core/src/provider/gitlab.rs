@@ -21,7 +21,9 @@ use crate::provider::{
     DEFAULT_USER_AGENT, ProviderCapabilities, ReleaseAsset, ReleaseInfo, ReleaseQuery,
     UpdateProvider,
 };
-use crate::security::{UrlPolicy, sanitize_diagnostic_text};
+use crate::security::{
+    UrlPolicy, is_bidi_control, reject_duplicate_json_keys, sanitize_diagnostic_text,
+};
 use crate::version::Version;
 
 /// Default GitLab.com REST API v4 base URL.
@@ -165,6 +167,7 @@ impl GitLabReleasesProvider {
     pub fn new(config: GitLabReleasesConfig) -> Result<Self> {
         let project = config.project.trim();
         if project.is_empty()
+            || project.len() > 256
             || project.starts_with('/')
             || project.ends_with('/')
             || project.contains("//")
@@ -172,7 +175,7 @@ impl GitLabReleasesProvider {
             || project.contains('\\')
             || project.contains('?')
             || project.contains('#')
-            || project.chars().any(|c| c.is_control())
+            || project.chars().any(|c| c.is_control() || is_bidi_control(c))
         {
             return Err(UpdaterError::InvalidConfig(
                 "invalid GitLab project ID or path".to_owned(),
@@ -324,6 +327,9 @@ fn parse_gitlab_releases_json_with_id(
     url_policy: &UrlPolicy,
     manifest_filenames: &[String],
 ) -> Result<Vec<ReleaseInfo>> {
+    reject_duplicate_json_keys(raw).map_err(|e| {
+        UpdaterError::MalformedResponse(format!("invalid GitLab releases JSON structure: {e}"))
+    })?;
     let dtos: Vec<GitLabReleaseDto> = serde_json::from_slice(raw).map_err(|e| {
         UpdaterError::MalformedResponse(format!("invalid GitLab releases JSON: {e}"))
     })?;

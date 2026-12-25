@@ -196,6 +196,7 @@ impl UpdaterBuilder {
             is_offline: RwLock::new(self.config.is_offline),
             state_machine: Mutex::new(UpdateStateMachine::new()),
             active_cancel: Mutex::new(None),
+            active_op: Mutex::new(None),
             downloader,
             event_tx,
         })
@@ -223,6 +224,7 @@ pub struct Updater {
     is_offline: RwLock<bool>,
     state_machine: Mutex<UpdateStateMachine>,
     active_cancel: Mutex<Option<CancellationToken>>,
+    active_op: Mutex<Option<&'static str>>,
     downloader: DownloadEngine,
     event_tx: broadcast::Sender<UpdateEvent>,
 }
@@ -318,6 +320,10 @@ impl Updater {
     }
 
     /// Replaces the active [`UpdatePolicy`] after validating its invariants.
+    ///
+    /// Note: download-engine transport limits (`max_asset_size`, timeouts, retry
+    /// policy) are captured when [`UpdaterBuilder::build`] creates the internal
+    /// [`DownloadEngine`]; rebuild the updater to apply new transport limits.
     pub async fn configure_policy(&self, policy: UpdatePolicy) -> Result<()> {
         policy.validate()?;
         *self.policy.write().await = policy;
@@ -335,6 +341,9 @@ impl Updater {
     }
 
     /// Replaces the trusted Ed25519 key store (e.g., after key rotation/revocation).
+    ///
+    /// Callers must preserve any previously revoked key IDs in `keys`; replacing
+    /// the store discards prior revocation tombstones not present in the new store.
     pub async fn set_trusted_keys(&self, keys: TrustedKeyStore) {
         *self.trusted_keys.write().await = keys;
     }
@@ -380,6 +389,17 @@ impl Updater {
 
     /// Checks a named provider for updates at timestamp `now`.
     pub async fn check_with_provider(
+        &self,
+        provider_id: &str,
+        now: DateTime<Utc>,
+    ) -> Result<UpdateCheckOutcome> {
+        self.acquire_op("check_provider").await?;
+        let res = self.check_with_provider_inner(provider_id, now).await;
+        self.release_op().await;
+        res
+    }
+
+    async fn check_with_provider_inner(
         &self,
         provider_id: &str,
         now: DateTime<Utc>,
@@ -445,7 +465,7 @@ impl Updater {
                         return Err(err);
                     }
                 };
-                match self.verify_and_record_manifest(&raw, &policy, now).await {
+                match self.verify_manifest_candidate(&raw, &policy, now).await {
                     Ok(verified) => Some(verified),
                     Err(err) => {
                         self.fail_emit(&err).await;
@@ -462,9 +482,6 @@ impl Updater {
             }
             None => None,
         };
-
-        *self.cached_release.write().await = Some(release.clone());
-        *self.active_manifest.write().await = verified_manifest.clone();
 
         let (candidate_version, candidate_min_supported, candidate_prerelease) =
             match &verified_manifest {
@@ -484,6 +501,22 @@ impl Updater {
             now,
         );
 
+        if matches!(eligibility, UpdateEligibility::RejectedDowngrade) {
+            *self.active_manifest.write().await = None;
+            let err = UpdaterError::DowngradeRejected {
+                current: self.installed_version.to_string(),
+                candidate: candidate_version.to_string(),
+            };
+            self.fail_emit(&err).await;
+            return Err(err);
+        }
+
+        if let Some(ref vm) = verified_manifest {
+            self.anti_replay.write().await.record(vm);
+        }
+        *self.cached_release.write().await = Some(release.clone());
+        *self.active_manifest.write().await = verified_manifest.clone();
+
         match &eligibility {
             UpdateEligibility::Available { mandatory } => {
                 self.transition_emit(UpdateState::UpdateAvailable).await?;
@@ -495,14 +528,6 @@ impl Updater {
                         .and_then(|m| m.payload().release_notes.clone())
                         .or_else(|| release.release_notes.clone()),
                 });
-            }
-            UpdateEligibility::RejectedDowngrade => {
-                let err = UpdaterError::DowngradeRejected {
-                    current: self.installed_version.to_string(),
-                    candidate: candidate_version.to_string(),
-                };
-                self.fail_emit(&err).await;
-                return Err(err);
             }
             _ => {
                 self.transition_emit(UpdateState::UpToDate).await?;
@@ -523,11 +548,22 @@ impl Updater {
         raw_manifest_json: &[u8],
         now: DateTime<Utc>,
     ) -> Result<(VerifiedManifest, UpdateEligibility)> {
+        self.acquire_op("check_manifest").await?;
+        let res = self.check_with_manifest_inner(raw_manifest_json, now).await;
+        self.release_op().await;
+        res
+    }
+
+    async fn check_with_manifest_inner(
+        &self,
+        raw_manifest_json: &[u8],
+        now: DateTime<Utc>,
+    ) -> Result<(VerifiedManifest, UpdateEligibility)> {
         let policy = self.policy.read().await.clone();
         self.transition_emit(UpdateState::Checking).await?;
 
         let verified = match self
-            .verify_and_record_manifest(raw_manifest_json, &policy, now)
+            .verify_manifest_candidate(raw_manifest_json, &policy, now)
             .await
         {
             Ok(v) => v,
@@ -546,6 +582,17 @@ impl Updater {
             now,
         );
 
+        if matches!(eligibility, UpdateEligibility::RejectedDowngrade) {
+            *self.active_manifest.write().await = None;
+            let err = UpdaterError::DowngradeRejected {
+                current: self.installed_version.to_string(),
+                candidate: payload.version.to_string(),
+            };
+            self.fail_emit(&err).await;
+            return Err(err);
+        }
+
+        self.anti_replay.write().await.record(&verified);
         *self.active_manifest.write().await = Some(verified.clone());
 
         match &eligibility {
@@ -556,14 +603,6 @@ impl Updater {
                     mandatory: *mandatory,
                     release_notes: payload.release_notes.clone(),
                 });
-            }
-            UpdateEligibility::RejectedDowngrade => {
-                let err = UpdaterError::DowngradeRejected {
-                    current: self.installed_version.to_string(),
-                    candidate: payload.version.to_string(),
-                };
-                self.fail_emit(&err).await;
-                return Err(err);
             }
             _ => {
                 self.transition_emit(UpdateState::UpToDate).await?;
@@ -578,6 +617,16 @@ impl Updater {
     /// Transitions: `UpdateAvailable|Failed|Cancelled|DownloadPaused -> Downloading -> Downloaded -> Verifying -> Verified`.
     /// On cancellation or failure, transitions to `Cancelled` or `Failed` respectively.
     pub async fn download_verified_update(
+        &self,
+        manifest: &VerifiedManifest,
+    ) -> Result<DownloadResult> {
+        self.acquire_op("download").await?;
+        let res = self.download_verified_update_inner(manifest).await;
+        self.release_op().await;
+        res
+    }
+
+    async fn download_verified_update_inner(
         &self,
         manifest: &VerifiedManifest,
     ) -> Result<DownloadResult> {
@@ -684,18 +733,43 @@ impl Updater {
         manifest: &VerifiedManifest,
         delete_on_failure: bool,
     ) -> Result<String> {
+        self.acquire_op("verify").await?;
+        let res = self
+            .verify_asset_inner(path, manifest, delete_on_failure)
+            .await;
+        self.release_op().await;
+        res
+    }
+
+    async fn verify_asset_inner(
+        &self,
+        path: &Path,
+        manifest: &VerifiedManifest,
+        delete_on_failure: bool,
+    ) -> Result<String> {
         self.transition_emit(UpdateState::Verifying).await?;
+        let meta = match tokio::fs::symlink_metadata(path).await {
+            Ok(m) if !m.file_type().is_symlink() && m.file_type().is_file() => m,
+            Ok(_) => {
+                let err = UpdaterError::UnsafeFilename(
+                    "artifact path must be a regular non-symlink file".to_owned(),
+                );
+                self.fail_emit(&err).await;
+                return Err(err);
+            }
+            Err(e) => {
+                let err = UpdaterError::from_io(e, 0);
+                self.fail_emit(&err).await;
+                return Err(err);
+            }
+        };
         match verify_downloaded_asset(path, manifest, delete_on_failure).await {
             Ok(digest) => {
-                let size = tokio::fs::metadata(path)
-                    .await
-                    .map(|m| m.len())
-                    .unwrap_or(manifest.payload().asset_size);
                 self.transition_emit(UpdateState::Verified).await?;
                 self.emit(UpdateEvent::AssetVerified {
                     path: path.to_path_buf(),
                     sha256: digest.clone(),
-                    size,
+                    size: meta.len(),
                 });
                 Ok(digest)
             }
@@ -706,14 +780,29 @@ impl Updater {
         }
     }
 
-    async fn verify_and_record_manifest(
+    async fn acquire_op(&self, kind: &'static str) -> Result<()> {
+        let mut guard = self.active_op.lock().await;
+        if let Some(existing) = *guard {
+            return Err(UpdaterError::OperationInProgress(format!(
+                "{existing} operation is already running"
+            )));
+        }
+        *guard = Some(kind);
+        Ok(())
+    }
+
+    async fn release_op(&self) {
+        *self.active_op.lock().await = None;
+    }
+
+    async fn verify_manifest_candidate(
         &self,
         raw_json: &[u8],
         policy: &UpdatePolicy,
         now: DateTime<Utc>,
     ) -> Result<VerifiedManifest> {
         let keys = self.trusted_keys.read().await;
-        let mut anti_replay = self.anti_replay.write().await;
+        let anti_replay = self.anti_replay.read().await;
 
         let expectation = ManifestExpectation {
             app_id: &self.app_id,
@@ -722,16 +811,14 @@ impl Updater {
             policy,
         };
 
-        let verified = verify_manifest_json(
+        verify_manifest_json(
             raw_json,
             &keys,
             &expectation,
             &anti_replay,
             &self.url_policy,
             now,
-        )?;
-        anti_replay.record(&verified);
-        Ok(verified)
+        )
     }
 
     async fn handle_offline_or_network_fallback(
@@ -741,6 +828,8 @@ impl Updater {
         err: UpdaterError,
         now: DateTime<Utc>,
     ) -> Result<UpdateCheckOutcome> {
+        // Never leave a stale verified manifest attached across fallback or error paths.
+        *self.active_manifest.write().await = None;
         if behavior == NetworkFailurePolicy::UseCachedRelease
             && let Some(cached) = self.cached_release.read().await.clone()
         {

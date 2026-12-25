@@ -9,7 +9,7 @@ use url::Url;
 
 use crate::error::{Result, UpdaterError};
 use crate::platform::{PlatformTarget, select_asset_for_target};
-use crate::policy::RetryPolicy;
+use crate::policy::{MAX_RETRIES_LIMIT, MAX_RETRY_DELAY, RetryPolicy};
 use crate::provider::{ReleaseAsset, ReleaseInfo};
 use crate::security::{
     UrlPolicy, is_same_origin, sanitize_asset_filename, sanitize_diagnostic_text,
@@ -69,6 +69,12 @@ const FORBIDDEN_AUTH_HEADERS: &[&str] = &[
     "accept",
     "range",
     "if-range",
+    "x-forwarded-for",
+    "referer",
+    "origin",
+    "te",
+    "upgrade",
+    "expect",
 ];
 
 impl ProviderAuth {
@@ -195,6 +201,30 @@ impl ProviderHttpClient {
             return Err(UpdaterError::InvalidConfig(
                 "user_agent must not be empty".to_owned(),
             ));
+        }
+        if user_agent.chars().any(|c| c.is_control()) {
+            return Err(UpdaterError::InvalidConfig(
+                "user_agent must not contain control characters".to_owned(),
+            ));
+        }
+        HeaderValue::from_str(&user_agent).map_err(|_| {
+            UpdaterError::InvalidConfig("user_agent is not a valid HTTP header value".to_owned())
+        })?;
+        if timeout.is_zero() {
+            return Err(UpdaterError::InvalidConfig(
+                "HTTP request timeout must be greater than zero".to_owned(),
+            ));
+        }
+        if retry_policy.max_retries > MAX_RETRIES_LIMIT {
+            return Err(UpdaterError::InvalidConfig(format!(
+                "retry_policy.max_retries must not exceed {MAX_RETRIES_LIMIT}"
+            )));
+        }
+        if retry_policy.max_delay > MAX_RETRY_DELAY {
+            return Err(UpdaterError::InvalidConfig(format!(
+                "retry_policy.max_delay must not exceed {} seconds",
+                MAX_RETRY_DELAY.as_secs()
+            )));
         }
         // Handle redirects manually so custom auth headers (PRIVATE-TOKEN, X-Api-Key)
         // are guaranteed to be stripped on any cross-origin redirect hop.

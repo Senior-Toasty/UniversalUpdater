@@ -281,12 +281,33 @@ pub enum NotificationOutcome {
 
 /// Explicit attestation that the user has authorized an installation handoff.
 ///
-/// The private field prevents accidental construction via struct literals.
+/// The private field prevents accidental construction via struct literals, and
+/// deserialization enforces the same invariant as [`Self::explicitly_authorized`].
 /// Adapters reject handoff calls unless `confirmed_by_user()` is `true`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct UserAuthorization {
     confirmed: bool,
     summary: String,
+}
+
+impl<'de> Deserialize<'de> for UserAuthorization {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        struct RawUserAuthorization {
+            confirmed: bool,
+            summary: String,
+        }
+
+        let raw = RawUserAuthorization::deserialize(deserializer)?;
+        if raw.confirmed {
+            Self::explicitly_authorized(raw.summary).map_err(serde::de::Error::custom)
+        } else {
+            Ok(Self::denied(raw.summary))
+        }
+    }
 }
 
 impl UserAuthorization {

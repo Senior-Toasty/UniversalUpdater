@@ -197,10 +197,10 @@ impl UpdateOrchestratorBuilder {
         self
     }
 
-    /// Sets the bounded queue capacity for emitted orchestration events.
+    /// Sets the bounded queue capacity for emitted orchestration events (clamped to `1..=10_000`).
     #[must_use]
     pub fn with_event_queue_capacity(mut self, capacity: usize) -> Self {
-        self.event_queue_capacity = capacity.max(1);
+        self.event_queue_capacity = capacity.clamp(1, 10_000);
         self
     }
 
@@ -605,7 +605,7 @@ impl UpdateOrchestrator {
                         return Err(err);
                     }
                 };
-                match self.verify_and_record_manifest(&raw, policy, now).await {
+                match self.verify_manifest_candidate(&raw, policy, now).await {
                     Ok(vm) => {
                         let raw_str = String::from_utf8(raw).ok();
                         (Some(vm), raw_str)
@@ -653,9 +653,6 @@ impl UpdateOrchestrator {
             );
         }
 
-        *self.cached_release.write().await = Some(release.clone());
-        *self.active_manifest.write().await = verified_manifest.clone();
-
         let (candidate_version, candidate_channel, candidate_min, candidate_notes) =
             match &verified_manifest {
                 Some(vm) => {
@@ -688,6 +685,21 @@ impl UpdateOrchestrator {
             candidate_min,
             now,
         );
+
+        if matches!(eligibility, UpdateEligibility::RejectedDowngrade) {
+            let err = UpdaterError::DowngradeRejected {
+                current: self.installed_version.to_string(),
+                candidate: candidate_version.to_string(),
+            };
+            self.fail_and_persist(session_id, &err, now).await;
+            return Err(err);
+        }
+
+        if let Some(ref vm) = verified_manifest {
+            self.anti_replay.write().await.record(vm);
+        }
+        *self.cached_release.write().await = Some(release.clone());
+        *self.active_manifest.write().await = verified_manifest.clone();
 
         self.update_session_ctx(|ctx| {
             ctx.target_version = Some(candidate_version.clone());
@@ -729,14 +741,6 @@ impl UpdateOrchestrator {
                     },
                 );
                 UpdateState::UpdateAvailable
-            }
-            UpdateEligibility::RejectedDowngrade => {
-                let err = UpdaterError::DowngradeRejected {
-                    current: self.installed_version.to_string(),
-                    candidate: candidate_version.to_string(),
-                };
-                self.fail_and_persist(session_id, &err, now).await;
-                return Err(err);
             }
             other => {
                 self.transition_to(UpdateState::UpToDate).await?;
@@ -800,7 +804,7 @@ impl UpdateOrchestrator {
             }
 
             let verified = match self
-                .verify_and_record_manifest(raw_manifest_json, &policy, now)
+                .verify_manifest_candidate(raw_manifest_json, &policy, now)
                 .await
             {
                 Ok(v) => v,
@@ -832,6 +836,16 @@ impl UpdateOrchestrator {
                 now,
             );
 
+            if matches!(eligibility, UpdateEligibility::RejectedDowngrade) {
+                let err = UpdaterError::DowngradeRejected {
+                    current: self.installed_version.to_string(),
+                    candidate: payload.version.to_string(),
+                };
+                self.fail_and_persist(&session_id, &err, now).await;
+                return Err(err);
+            }
+
+            self.anti_replay.write().await.record(&verified);
             *self.active_manifest.write().await = Some(verified.clone());
             self.update_session_ctx(|ctx| {
                 ctx.target_version = Some(payload.version.clone());
@@ -870,14 +884,6 @@ impl UpdateOrchestrator {
                         },
                     );
                     UpdateState::UpdateAvailable
-                }
-                UpdateEligibility::RejectedDowngrade => {
-                    let err = UpdaterError::DowngradeRejected {
-                        current: self.installed_version.to_string(),
-                        candidate: payload.version.to_string(),
-                    };
-                    self.fail_and_persist(&session_id, &err, now).await;
-                    return Err(err);
                 }
                 other => {
                     self.transition_to(UpdateState::UpToDate).await?;
@@ -1800,14 +1806,14 @@ impl UpdateOrchestrator {
         Err(UpdaterError::Cancelled)
     }
 
-    async fn verify_and_record_manifest(
+    async fn verify_manifest_candidate(
         &self,
         raw_json: &[u8],
         policy: &UpdatePolicy,
         now: DateTime<Utc>,
     ) -> Result<VerifiedManifest> {
         let keys = self.trusted_keys.read().await;
-        let mut anti_replay = self.anti_replay.write().await;
+        let anti_replay = self.anti_replay.read().await;
 
         let expectation = ManifestExpectation {
             app_id: &self.app_id,
@@ -1816,16 +1822,14 @@ impl UpdateOrchestrator {
             policy,
         };
 
-        let verified = verify_manifest_json(
+        verify_manifest_json(
             raw_json,
             &keys,
             &expectation,
             &anti_replay,
             &self.url_policy,
             now,
-        )?;
-        anti_replay.record(&verified);
-        Ok(verified)
+        )
     }
 
     async fn acquire_operation(
@@ -1959,20 +1963,33 @@ impl UpdateOrchestrator {
         now: DateTime<Utc>,
     ) {
         let stage = self.state().await;
-        let _ = self.state_machine.lock().await.fail(err);
+        if stage == UpdateState::Checking {
+            *self.active_manifest.write().await = None;
+        }
+        let resulting_state = {
+            let mut sm = self.state_machine.lock().await;
+            if sm.fail(err).is_ok() {
+                UpdateState::Failed
+            } else {
+                sm.current()
+            }
+        };
         let err_record = PersistedErrorRecord {
             kind: error_kind_label(err.kind()).to_owned(),
             message: sanitize_diagnostic_text(&err.to_string(), 512),
             retryable: err.is_retryable(),
         };
         self.update_session_ctx(|ctx| {
+            if stage == UpdateState::Checking {
+                ctx.signed_manifest_json = None;
+            }
             ctx.last_error = Some(err_record.clone());
             ctx.updated_at = now;
         })
         .await;
         self.emit(
             Some(session_id.clone()),
-            UpdateState::Failed,
+            resulting_state,
             OrchestratorEvent::UpdateFailed {
                 kind: err_record.kind,
                 message: err_record.message,

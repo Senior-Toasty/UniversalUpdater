@@ -11,7 +11,7 @@ use jni::JNIEnv;
 use jni::objects::{JClass, JString};
 use jni::sys::{jboolean, jint, jlong, jstring};
 use serde::Serialize;
-use universal_updater_core::ReleaseChannel;
+use universal_updater_core::{ReleaseChannel, sanitize_diagnostic_text};
 
 use crate::bridge::{NativeUpdaterInstance, global_registry};
 use crate::protocol::{AndroidInitConfig, BridgeErrorDto, BridgeResponse};
@@ -150,7 +150,8 @@ pub extern "system" fn Java_io_universalupdater_bridge_JniRustBridge_nativeSetCh
             "prerelease" => ReleaseChannel::Prerelease,
             _ => {
                 return BridgeResponse::<bool>::err_json(BridgeErrorDto::validation(format!(
-                    "unsupported channel: {raw}"
+                    "unsupported channel: {}",
+                    sanitize_diagnostic_text(&raw, 64)
                 )));
             }
         };

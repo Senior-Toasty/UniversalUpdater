@@ -10,7 +10,15 @@
   - **Not executed locally**: `cargo fmt`/`clippy`/`test`/`doc` for `universal-updater-core` (Phase 8), `universal-updater-desktop`, and `universal-updater-apple`, native Windows/Linux graphical runtime checks, and macOS Xcode/Swift checks. This Linux container has no `rustc`, `cargo`, `swift`, `xcodebuild`, `clang`, Windows host, or `.git` history.
 - **Phase 9 (`crates/universal-updater-core`, adapters, `docs/SECURITY.md`)**: Implemented and statically audited (crypto/manifest/network/filesystem/recovery/concurrency/diagnostics hardening across core and JNI/Flutter/Apple/desktop/Android/Swift adapters, plus `tests/security_phase9.rs`).
   - **Not executed locally**: `cargo fmt`/`clippy`/`test`/`doc`, `cargo audit`/`cargo deny` (no `Cargo.lock`), Android Gradle tests, and Apple Swift tests. This Linux container has no `rustc`, `cargo`, `swift`, `xcodebuild`, `clang`, Android SDK, or `.git` history.
+- **Phase 10 (Independent Security Audit & Remediation)**: Completed source-level adversarial audit (`SEC-001`–`SEC-018`), remediated all actionable confirmed findings, added `security_phase10.rs` suites (core + desktop), and documented accepted/deferred risks without fabricating SHAs or unavailable test/scanner runs.
+  - **Not executed locally**: `cargo fmt`/`clippy`/`test`/`doc`, `cargo audit`/`cargo deny`, Android Gradle tests, and Apple Swift tests (toolchains unavailable in this container; no `Cargo.lock`/`deny.toml`/`.git`).
 - `themes/catalog/` and `docs/THEMES_SDK_SPEC.md` remain untouched.
+
+## Phase 10 deliverables added/updated
+- Docs: `docs/SECURITY_AUDIT_REPORT.md`, `docs/SECURITY_REMEDIATION_REPORT.md`, `docs/SECURITY_TESTING.md`, `docs/SECURITY_ACCEPTED_RISKS.md`, updated `docs/MANIFEST_SPEC.md` (`29 bytes`) & `docs/SECURITY.md`
+- Tests: `crates/universal-updater-core/tests/security_phase10.rs`, `crates/universal-updater-desktop/tests/security_phase10.rs`, updated `crates/universal-updater-core/tests/security_phase9.rs` (`ReadyForInstallation` label)
+- Core & provider fixes: `crates/universal-updater-core/src/{security,updater,orchestrator}.rs`, `src/download/storage.rs`, `src/provider/{http,github,gitlab,generic_https}.rs`
+- Desktop, bridge, mobile & CI fixes: `crates/universal-updater-desktop/src/{security,updater,windows,linux,macos,adapter}.rs`, `crates/universal-updater-jni/src/{jni_exports,protocol}.rs`, `crates/universal-updater-flutter/src/dto.rs`, `crates/universal-updater-apple/src/{dto,uniffi_bridge}.rs`, `android/universal-updater/src/main/kotlin/io/universalupdater/storage/AndroidStorage.kt`, `apple/Sources/UniversalUpdater/{Storage/AppleStorage,Platform/ApplePlatformAdapter}.swift`, `.github/workflows/ci.yml`
 
 ## Phase 9 deliverables added/updated
 - Core hardening: `crates/universal-updater-core/src/{lib,security,manifest,policy,version,platform,session,orchestrator}.rs`, `src/provider/{http,gitlab,generic_https}.rs`, `src/download/{mod,http,storage,integrity}.rs`
@@ -34,16 +42,20 @@
 - `docs/DESKTOP_INTEGRATION.md`
 
 ## Next recommended steps
-1. Run `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --all-targets` (covers `security_phase9.rs` & `providers_phase8.rs`), and `cargo test -p universal-updater-desktop --features test-insecure-http` on a host/CI runner with Rust installed.
-2. Generate `Cargo.lock` and run `cargo audit` and `cargo deny check advisories bans sources` to verify transitive dependencies.
+1. Run `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --all-targets` (covers `security_phase9.rs`, `security_phase10.rs`, and `providers_phase8.rs`), and `cargo test -p universal-updater-desktop --features test-insecure-http` on a host/CI runner with Rust installed.
+2. Generate & commit `Cargo.lock` and `deny.toml`, pin GitHub Action SHAs in `.github/workflows/ci.yml`, and run `cargo audit` and `cargo deny check advisories bans sources`.
 3. Run the GitHub Actions CI workflow across `rust-core`, `desktop-windows-and-linux`, `apple-xcframework-and-swift`, and `android-jni-build`/`android-library`.
-4. Decide whether Android `AndroidStorage.antiReplayPreferences()` should fail closed instead of falling back to plaintext `MODE_PRIVATE` SharedPreferences if Keystore fails (documented in `docs/SECURITY.md`).
-5. Complete the remaining Phase 5 Dart/Flutter package (`flutter/universal_updater/`) — do not begin Phase 10 until Phase 9 passes CI/runtime gates.
+4. Review `docs/SECURITY_ACCEPTED_RISKS.md` (Android Keystore fallback, macOS `.dmg`/`.pkg`/notarization, `security-crypto` alpha pin, POSIX `O_NOFOLLOW`).
+5. **Do not begin Phase 11** until Phase 10 passes CI/runtime/supply-chain verification gates.
 
 ## Required reading
 - `rulestofollow.md`
 - `PROGRESS.md`
 - `docs/SECURITY.md`
+- `docs/SECURITY_AUDIT_REPORT.md`
+- `docs/SECURITY_REMEDIATION_REPORT.md`
+- `docs/SECURITY_TESTING.md`
+- `docs/SECURITY_ACCEPTED_RISKS.md`
 - `docs/MANIFEST_SPEC.md`
 - `docs/DOWNLOAD_ENGINE.md`
 - `docs/ORCHESTRATION.md`

@@ -20,7 +20,7 @@ use crate::provider::{
     DEFAULT_USER_AGENT, ProviderCapabilities, ReleaseAsset, ReleaseInfo, ReleaseQuery,
     UpdateProvider,
 };
-use crate::security::UrlPolicy;
+use crate::security::{UrlPolicy, reject_duplicate_json_keys, sanitize_diagnostic_text};
 use crate::version::Version;
 
 /// Format served by a [`GenericHttpsProvider`] metadata endpoint.
@@ -283,6 +283,9 @@ fn parse_generic_feed_json_inner(
     manifest_filenames: &[String],
     resolve_relative: bool,
 ) -> Result<Vec<ReleaseInfo>> {
+    reject_duplicate_json_keys(raw).map_err(|e| {
+        UpdaterError::MalformedResponse(format!("invalid release feed JSON structure: {e}"))
+    })?;
     let envelope: GenericFeedEnvelope = serde_json::from_slice(raw)
         .map_err(|e| UpdaterError::MalformedResponse(format!("invalid release feed JSON: {e}")))?;
 
@@ -302,7 +305,8 @@ fn parse_generic_feed_json_inner(
         let tag = dto.tag.unwrap_or_else(|| format!("v{version}"));
         let published_at = dto.published_at.ok_or_else(|| {
             UpdaterError::MalformedResponse(format!(
-                "release '{tag}' is missing published_at timestamp"
+                "release '{}' is missing published_at timestamp",
+                sanitize_diagnostic_text(&tag, 64)
             ))
         })?;
 

@@ -155,13 +155,32 @@ pub fn build_task_scheduler_xml(config: &ScheduleConfig) -> DesktopResult<String
     let _ = sanitize_unit_name(&config.task_name)?;
 
     let exec_str = config.executable_path.to_string_lossy();
-    let lower_exec = exec_str.to_ascii_lowercase();
-    if lower_exec.ends_with("cmd.exe")
-        || lower_exec.ends_with("powershell.exe")
-        || lower_exec.ends_with("pwsh.exe")
-        || lower_exec.ends_with("wscript.exe")
-        || lower_exec.ends_with("cscript.exe")
-    {
+    let lower_name = config
+        .executable_path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_else(|| exec_str.to_ascii_lowercase());
+    if matches!(
+        lower_name.as_str(),
+        "cmd"
+            | "cmd.exe"
+            | "powershell"
+            | "powershell.exe"
+            | "pwsh"
+            | "pwsh.exe"
+            | "wscript"
+            | "wscript.exe"
+            | "cscript"
+            | "cscript.exe"
+            | "mshta"
+            | "mshta.exe"
+            | "rundll32"
+            | "rundll32.exe"
+            | "regsvr32"
+            | "regsvr32.exe"
+            | "msiexec"
+            | "msiexec.exe"
+    ) {
         return Err(DesktopError::SecurityPolicy(
             "refusing to schedule shell or script interpreter directly".to_owned(),
         ));
@@ -530,8 +549,6 @@ impl DesktopPlatformAdapter for WindowsDesktopAdapter {
                 .args([
                     "-NoProfile",
                     "-NonInteractive",
-                    "-ExecutionPolicy",
-                    "Bypass",
                     "-Command",
                     WINDOWS_TOAST_POWERSHELL_SCRIPT,
                 ])

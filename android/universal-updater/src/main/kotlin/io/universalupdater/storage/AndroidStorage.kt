@@ -77,8 +77,15 @@ class AndroidStorage(private val context: Context) {
     fun readAntiReplayJson(): String? =
         antiReplayPreferences().getString(KEY_ANTI_REPLAY_JSON, null)
 
+    /**
+     * Persists anti-replay state synchronously so watermarks survive immediate process death.
+     * Note: see SECURITY_ACCEPTED_RISKS.md regarding the Keystore-failure MODE_PRIVATE fallback.
+     */
     fun saveAntiReplayJson(rawJson: String) {
-        antiReplayPreferences().edit().putString(KEY_ANTI_REPLAY_JSON, rawJson).apply()
+        val committed = antiReplayPreferences().edit().putString(KEY_ANTI_REPLAY_JSON, rawJson).commit()
+        if (!committed) {
+            android.util.Log.w("UniversalUpdater", "Failed to synchronously commit anti-replay watermark")
+        }
     }
 
     /** Copies a verified artifact into [verifiedDir] so FileProvider never exposes temp/session files. */

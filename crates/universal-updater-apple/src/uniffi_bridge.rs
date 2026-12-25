@@ -3,7 +3,7 @@
 //! Uses a uniform JSON envelope (`AppleEnvelope<T>`) across the C/Swift ABI so
 //! all DTO evolution stays backward-compatible and panics never cross into Swift.
 
-use universal_updater_core::ReleaseChannel;
+use universal_updater_core::{ReleaseChannel, sanitize_diagnostic_text};
 
 use crate::api;
 use crate::dto::{AppleBridgeError, AppleEnvelope, AppleUpdaterConfig};
@@ -44,7 +44,8 @@ pub fn uu_set_channel_json(handle: i64, channel_wire: String) -> String {
         "stable" => Ok(ReleaseChannel::Stable),
         "prerelease" => Ok(ReleaseChannel::Prerelease),
         other => Err(AppleBridgeError::validation(format!(
-            "unsupported release channel: {other}"
+            "unsupported release channel: {}",
+            sanitize_diagnostic_text(other, 64)
         ))),
     };
     AppleEnvelope::from_result(channel.and_then(|c| api::set_channel(handle, c).map(|()| true)))

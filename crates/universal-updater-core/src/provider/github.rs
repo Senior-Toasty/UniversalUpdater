@@ -19,7 +19,7 @@ use crate::provider::{
     DEFAULT_USER_AGENT, ProviderCapabilities, ReleaseAsset, ReleaseInfo, ReleaseQuery,
     UpdateProvider,
 };
-use crate::security::UrlPolicy;
+use crate::security::{UrlPolicy, reject_duplicate_json_keys, sanitize_diagnostic_text};
 use crate::version::Version;
 
 /// Default GitHub REST API base URL.
@@ -194,7 +194,7 @@ impl GitHubReleasesProvider {
         let published_at = raw.published_at.ok_or_else(|| {
             UpdaterError::MalformedResponse(format!(
                 "release '{}' is missing published_at timestamp",
-                raw.tag_name
+                sanitize_diagnostic_text(&raw.tag_name, 64)
             ))
         })?;
 
@@ -271,6 +271,9 @@ impl UpdateProvider for GitHubReleasesProvider {
                     query.max_response_bytes,
                 )
                 .await?;
+            reject_duplicate_json_keys(&bytes).map_err(|e| {
+                UpdaterError::MalformedResponse(format!("invalid release JSON structure: {e}"))
+            })?;
             let dto: GitHubReleaseDto = serde_json::from_slice(&bytes).map_err(|e| {
                 UpdaterError::MalformedResponse(format!("invalid release JSON: {e}"))
             })?;
@@ -300,6 +303,9 @@ impl UpdateProvider for GitHubReleasesProvider {
                 query.max_response_bytes,
             )
             .await?;
+        reject_duplicate_json_keys(&bytes).map_err(|e| {
+            UpdaterError::MalformedResponse(format!("invalid releases JSON structure: {e}"))
+        })?;
         let list: Vec<GitHubReleaseDto> = serde_json::from_slice(&bytes)
             .map_err(|e| UpdaterError::MalformedResponse(format!("invalid releases JSON: {e}")))?;
 
@@ -335,6 +341,9 @@ pub fn parse_github_release_json(
     target: &PlatformTarget,
     url_policy: &UrlPolicy,
 ) -> Result<ReleaseInfo> {
+    reject_duplicate_json_keys(raw).map_err(|e| {
+        UpdaterError::MalformedResponse(format!("invalid release JSON structure: {e}"))
+    })?;
     let dto: GitHubReleaseDto = serde_json::from_slice(raw)
         .map_err(|e| UpdaterError::MalformedResponse(format!("invalid release JSON: {e}")))?;
     if dto.draft {

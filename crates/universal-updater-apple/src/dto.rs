@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use universal_updater_core::{
     AntiReplayState, Architecture, CleanupReport, DownloadProgress, ErrorKind, EventEnvelope,
     OrchestratedCheckOutcome, Platform, RecoveryOutcome, ReleaseChannel, UpdateEligibility,
-    UpdateState, UpdaterError, VerifiedUpdateArtifact, error_kind_label,
+    UpdateState, UpdaterError, VerifiedUpdateArtifact, error_kind_label, sanitize_diagnostic_text,
 };
 
 /// Trusted Ed25519 public key pinned by the host Apple application.
@@ -150,7 +150,7 @@ impl AppleBridgeError {
     pub fn from_updater_error(err: &UpdaterError) -> Self {
         Self {
             kind: error_kind_label(err.kind()).to_owned(),
-            message: err.to_string(),
+            message: sanitize_diagnostic_text(&err.to_string(), 1024),
             retryable: err.is_retryable(),
         }
     }
@@ -160,7 +160,7 @@ impl AppleBridgeError {
     pub fn validation(message: impl Into<String>) -> Self {
         Self {
             kind: error_kind_label(ErrorKind::Validation).to_owned(),
-            message: message.into(),
+            message: sanitize_diagnostic_text(&message.into(), 1024),
             retryable: false,
         }
     }

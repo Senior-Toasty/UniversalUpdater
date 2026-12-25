@@ -193,7 +193,7 @@ impl DesktopUpdater {
             .with_offline(config.is_offline);
 
         if let Some(capacity) = config.event_queue_capacity {
-            builder = builder.with_event_queue_capacity(capacity.max(1));
+            builder = builder.with_event_queue_capacity(capacity.clamp(1, 10_000));
         }
         if let Some(ttl_secs) = config.session_ttl_seconds {
             builder = builder.with_session_ttl(Duration::from_secs(ttl_secs));
@@ -376,6 +376,17 @@ impl DesktopUpdater {
         request: &HandoffRequest,
     ) -> DesktopResult<HandoffOutcome> {
         let sid = request.artifact.session_id.clone();
+        if !request.dry_run {
+            let active_sid = self.orchestrator.active_session_id().await;
+            if active_sid.as_ref() != Some(&sid) {
+                return Err(DesktopError::Core(
+                    universal_updater_core::UpdaterError::PreconditionFailed(
+                        "handoff artifact session does not match active verified session"
+                            .to_owned(),
+                    ),
+                ));
+            }
+        }
         match self.adapter.handoff_verified_artifact(request).await {
             Ok(outcome) => {
                 if !request.dry_run {
@@ -391,7 +402,10 @@ impl DesktopUpdater {
                         | HandoffOutcome::PackageManagerCommandPrepared { .. }
                         | HandoffOutcome::OpenedWithUserConsent { .. }
                         | HandoffOutcome::DelegatedToPhase6SwiftSdk { .. } => {
-                            let _ = self.orchestrator.mark_installation_pending(&sid).await;
+                            self.orchestrator
+                                .mark_installation_pending(&sid)
+                                .await
+                                .map_err(DesktopError::Core)?;
                         }
                     }
                 }

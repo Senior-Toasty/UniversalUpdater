@@ -10,10 +10,13 @@ use tokio::io::AsyncWriteExt;
 
 use crate::download::progress::{DownloadId, DownloadStatus};
 use crate::error::{Result, UpdaterError};
-use crate::security::{sanitize_asset_filename, sanitize_diagnostic_text};
+use crate::security::{reject_duplicate_json_keys, sanitize_asset_filename, sanitize_diagnostic_text};
 
 /// Maximum permitted byte size for persisted `.part.meta` JSON sidecars (256 KiB).
 pub const MAX_METADATA_FILE_BYTES: u64 = 256 * 1024;
+
+/// Maximum number of recoverable `.part.meta` entries returned per directory scan.
+pub const MAX_RECOVERABLE_DOWNLOADS: usize = 256;
 
 static UNIQUE_FILE_COUNTER: AtomicU64 = AtomicU64::new(1);
 
@@ -325,6 +328,10 @@ pub(crate) async fn load_compatible_metadata(
         return None;
     }
     let raw = tokio::fs::read(meta_path).await.ok()?;
+    if reject_duplicate_json_keys(&raw).is_err() {
+        let _ = tokio::fs::remove_file(meta_path).await;
+        return None;
+    }
     let meta: DownloadMetadata = serde_json::from_slice(&raw).ok()?;
 
     if meta.url != url
@@ -386,6 +393,9 @@ pub async fn discover_recoverable_downloads(dir: &Path) -> Result<Vec<Recoverabl
         .await
         .map_err(|e| UpdaterError::from_io(e, 0))?
     {
+        if found.len() >= MAX_RECOVERABLE_DOWNLOADS {
+            break;
+        }
         let path = entry.path();
         let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
             continue;
@@ -402,6 +412,9 @@ pub async fn discover_recoverable_downloads(dir: &Path) -> Result<Vec<Recoverabl
         let Ok(raw) = tokio::fs::read(&path).await else {
             continue;
         };
+        if reject_duplicate_json_keys(&raw).is_err() {
+            continue;
+        }
         let Ok(metadata) = serde_json::from_slice::<DownloadMetadata>(&raw) else {
             continue;
         };

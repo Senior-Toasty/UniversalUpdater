@@ -255,8 +255,7 @@ pub fn build_notify_send_args(request: &NotificationRequest) -> DesktopResult<Ve
         NotificationUrgency::Critical => "critical",
     };
     let mut args = vec![
-        "--app-name".to_owned(),
-        request.app_name.clone(),
+        format!("--app-name={}", request.app_name),
         "--urgency".to_owned(),
         urgency.to_owned(),
     ];

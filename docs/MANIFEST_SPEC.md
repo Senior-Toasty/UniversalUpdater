@@ -33,7 +33,7 @@ Signed manifests are UTF-8 JSON objects with `deny_unknown_fields` enforced on b
 ## Deterministic Canonical Signing Bytes
 Signatures are **never** computed over raw JSON text. Instead, both signing tooling and client verification serialize `payload` into a domain-separated, length-prefixed big-endian binary buffer:
 
-1. Domain separator bytes: `UNIVERSALUPDATER-MANIFEST-V1\0` (27 bytes)
+1. Domain separator bytes: `UNIVERSALUPDATER-MANIFEST-V1\0` (29 bytes)
 2. `schema_version`: `u32` BE
 3. `app_id`: `len (u64 BE) || UTF-8 bytes`
 4. `version`: `len (u64 BE) || UTF-8 canonical version string`
