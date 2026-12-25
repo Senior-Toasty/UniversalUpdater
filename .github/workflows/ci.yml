@@ -84,3 +84,26 @@ jobs:
       - name: Run JVM unit tests and assemble release AARs
         working-directory: android
         run: gradle :universal-updater:testDebugUnitTest :universal-updater:assembleRelease :universal-updater-compose:assembleRelease
+
+  apple-xcframework-and-swift:
+    name: Apple XCFramework & Swift Package (iOS, iPadOS, macOS)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios,aarch64-apple-darwin,x86_64-apple-darwin
+      - name: Install uniffi-bindgen
+        run: cargo install uniffi-bindgen --version "^0.28" --locked
+      - name: Build XCFramework and generate Swift bindings
+        run: bash scripts/build-apple-xcframework.sh
+      - name: Verify XCFramework slices
+        run: |
+          test -d apple/Frameworks/UniversalUpdaterCore.xcframework
+          lipo -info apple/Frameworks/UniversalUpdaterCore.xcframework/ios-arm64/libuniversal_updater_apple.a
+          lipo -info apple/Frameworks/UniversalUpdaterCore.xcframework/ios-arm64_x86_64-simulator/libuniversal_updater_apple.a
+          lipo -info apple/Frameworks/UniversalUpdaterCore.xcframework/macos-arm64_x86_64/libuniversal_updater_apple.a
+      - name: Run Swift package build and tests
+        working-directory: apple
+        run: swift test
+

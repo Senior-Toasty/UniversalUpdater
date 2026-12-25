@@ -1,0 +1,37 @@
+[package]
+name = "universal-updater-apple"
+description = "UniFFI-ready Rust bridge and XCFramework target exposing universal-updater-core to Apple platforms (iOS, iPadOS, macOS)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "universal_updater_apple"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+default = []
+# Enables UniFFI v0.28 procedural macro scaffolding when generating Swift bindings
+# and building UniversalUpdaterCore.xcframework via scripts/build-apple-xcframework.sh.
+uniffi = ["dep:uniffi"]
+# Enables loopback HTTP URLs strictly for local integration tests.
+test-insecure-http = ["universal-updater-core/test-insecure-http"]
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+tracing = "0.1"
+uniffi = { version = "0.28", optional = true }
+universal-updater-core = { path = "../universal-updater-core" }
+
+[dev-dependencies]
+ed25519-dalek = { version = "2.1", default-features = false, features = ["std"] }
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+universal-updater-core = { path = "../universal-updater-core", features = ["signing", "test-insecure-http"] }
+
+[lints]
+workspace = true

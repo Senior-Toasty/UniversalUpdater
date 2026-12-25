@@ -2,13 +2,17 @@
 
 A reusable cross-platform application update system providing one shared Rust update engine core with thin platform-specific adapters.
 
-**Status:** Phase 4 — Shared Rust core (`universal-updater-core`), Rust JNI bridge (`universal-updater-jni`), native Android SDK (`android/universal-updater`), and optional Compose UI module (`android/universal-updater-compose`) implemented. Rust core + JNI bridge are verified locally on `x86_64-unknown-linux-gnu`; Android NDK/Gradle/device verification runs via CI or an Android SDK host. Flutter, Apple, and desktop adapters are planned and not yet implemented.
+**Status:**
+- **Phases 1–3 (`universal-updater-core`)**: Complete.
+- **Phase 4 (`universal-updater-jni`, `android/`)**: Implemented; Android NDK/Gradle/device verification wired into CI.
+- **Phase 5 (`universal-updater-flutter`)**: Rust bridge crate complete; Dart/Flutter package pending.
+- **Phase 6 (`universal-updater-apple`, `apple/`)**: Implemented; Rust build, UniFFI XCFramework packaging, and Swift tests wired into macOS CI.
 
 ## Architecture
 - **Shared Core (`crates/universal-updater-core`, Rust 2024)**: Semantic versioning (3- and 4-part + prerelease), channel/mandatory/downgrade policies, platform/architecture asset selection, versioned signed JSON manifests (deterministic binary Ed25519 signing), GitHub Releases provider, modular secure download engine (`download/{mod,http,storage,integrity,progress}.rs`), 14-state lifecycle machine, structured bounded event bus (`events.rs`), durable platform-independent session persistence & recovery (`session.rs`), central `UpdateOrchestrator` (`orchestrator.rs`), and Phase 1/2 `Updater` facade.
-- **Rust JNI Bridge (`crates/universal-updater-jni`)**: Panic-safe `cdylib`/`rlib` bridge exposing 21 JNI symbols backed by a handle registry, Tokio runtime, `DynamicStorageSpaceChecker`, and bounded polled event buffer.
-- **Android SDK (`android/universal-updater`)**: Native Kotlin library (no Compose dependency, `minSdk 26`, `compileSdk 35`, `targetSdk 35`) adding Coroutines/Flow state observation, WorkManager background scheduling, `StatFs` storage queries, encrypted anti-replay persistence, permission-aware notifications, restricted `FileProvider`, and authorized `PackageInstaller.Session` handoff.
-- **Android Compose UI (`android/universal-updater-compose`)**: Optional Material 3 components (`UpdateAvailableCard`, `DownloadProgressIndicator`, `UpdateStatusIndicator`, `UpdateErrorView`).
+- **Rust JNI Bridge (`crates/universal-updater-jni`) & Android SDK (`android/universal-updater`, `android/universal-updater-compose`)**: Kotlin SDK with WorkManager scheduling, `StatFs` storage checks, encrypted anti-replay persistence, API 33+ permission-aware notifications, restricted `FileProvider`, `PackageInstaller.Session` handoff, and optional Material 3 Compose components.
+- **Rust Flutter Bridge (`crates/universal-updater-flutter`)**: `flutter_rust_bridge` v2–ready bridge crate (`flutter/universal_updater/` Dart package pending).
+- **Rust Apple Bridge (`crates/universal-updater-apple`) & Swift Package (`apple/`)**: UniFFI-ready Rust staticlib/XCFramework crate + Swift Package Manager library (`UniversalUpdater` core actor SDK + optional `UniversalUpdaterUI` SwiftUI module) for iOS, iPadOS, and macOS.
 - **Universal Themes (`themes/catalog/`)**: Separate independent module; not a dependency of the Rust updater core.
 
 ## Documentation
@@ -16,22 +20,27 @@ A reusable cross-platform application update system providing one shared Rust up
 - [Download Engine Guide (Phase 2)](docs/DOWNLOAD_ENGINE.md)
 - [Orchestration & State Management (Phase 3)](docs/ORCHESTRATION.md)
 - [Native Android Integration Guide (Phase 4)](docs/ANDROID_INTEGRATION.md)
+- [Apple Platform Integration Guide (Phase 6)](docs/APPLE_INTEGRATION.md)
 - [API, Security, and Integration Guide](docs/API_AND_INTEGRATION.md)
 - [Architecture Decision Records](docs/adr/)
 - [Progress](PROGRESS.md) & [Handoff](HANDOFF.md)
 
 ## Verification
 ```bash
-# Rust core + JNI bridge (runs anywhere with Rust stable)
+# Rust workspace (core + jni + flutter + apple)
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo build -p universal-updater-jni --release
 cargo test --workspace --all-targets
+cargo test -p universal-updater-apple --features test-insecure-http
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
 
-# Android JNI multi-ABI + Gradle library (requires Android SDK 35, NDK, cargo-ndk, JDK 17)
+# Android JNI multi-ABI + Gradle library (Android SDK 35, NDK, cargo-ndk, JDK 17)
 bash scripts/build-android-jni.sh
 cd android && gradle :universal-updater:testDebugUnitTest :universal-updater:assembleRelease :universal-updater-compose:assembleRelease
+
+# Apple XCFramework + Swift Package (macOS with Xcode + uniffi-bindgen 0.28)
+bash scripts/build-apple-xcframework.sh
+cd apple && swift test
 ```
 
 ## Licensing
