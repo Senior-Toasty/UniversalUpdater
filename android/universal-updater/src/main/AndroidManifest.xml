@@ -1,0 +1,25 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application>
+        <!-- Restricted non-exported FileProvider sharing only verified update APKs -->
+        <provider
+            android:name="io.universalupdater.install.UpdaterFileProvider"
+            android:authorities="${applicationId}.universalupdater.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/universal_updater_file_paths" />
+        </provider>
+
+        <!-- Receives PackageInstaller session status callbacks strictly inside this app -->
+        <receiver
+            android:name="io.universalupdater.install.InstallResultReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

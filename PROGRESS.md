@@ -1,7 +1,7 @@
 # Progress
 
 ## Overall status
-<badge>Phase 3 (Update Orchestration & State Management) — Implemented and verified</badge>
+<badge>Phase 4 (Native Android Integration) — Implemented; Rust JNI verified, Android Gradle/NDK build pending CI or Android SDK host</badge>
 
 ## Completed
 - [x] **Phase 0**: Project governance, architecture direction, licensing boundary documentation.
@@ -23,10 +23,17 @@
   - Added `src/orchestrator.rs`: `UpdateOrchestrator` coordinating Phase 1 and Phase 2 end-to-end with single-operation concurrency protection, cancellation-safe timed provider checks, mandatory re-verification on recovery (never trusting persisted verification status), installation handoff callbacks, and expired/corrupt session cleanup.
   - Fixed audit bugs in `Updater::check_with_manifest` (now rejects downgrades with `DowngradeRejected` instead of `UpToDate`) and unsigned provider checks without compatible platform assets (`NoCompatibleAsset`).
   - Added `tests/orchestration_phase3.rs` covering all 23 Phase 3 scenarios and `docs/ORCHESTRATION.md` with Mermaid state diagram.
+- [x] **Phase 4 (Native Android Integration)** *(Rust JNI bridge verified locally on `x86_64-unknown-linux-gnu`; Android NDK/Gradle/emulator builds require JDK + Android SDK + NDK and are wired into CI)*:
+  - Added Rust JNI bridge crate `crates/universal-updater-jni` (`cdylib` + `rlib`, `jni = "0.21"`, handle registry, Tokio runtime, `DynamicStorageSpaceChecker`, bounded polled `EventBuffer`, 21 panic-safe JNI exports) and contract tests (`tests/jni_bridge_contract.rs`).
+  - Added `scripts/build-android-jni.sh` targeting `arm64-v8a`, `armeabi-v7a`, `x86_64`, and `x86` via `cargo-ndk`.
+  - Added core Android library `android/universal-updater` (no Compose dependency, `minSdk 26`, `compileSdk 35`, `targetSdk 35`): `UniversalUpdater` facade, `JniRustBridge`/`NativeBridge`, `JsonCodec`, `AndroidUpdateAdapter`, `UpdateScheduler`/`UpdateCheckWorker` (WorkManager), `UpdateNotificationManager` (API 33+ permission-aware), `AndroidStorage` (`StatFs` + `EncryptedSharedPreferences`), `UpdaterFileProvider`, `ApkInstaller`/`InstallResultReceiver` (`PackageInstaller.Session`), ProGuard/R8 rules.
+  - Added optional Jetpack Compose module `android/universal-updater-compose`: `UpdateAvailableCard`, `DownloadProgressIndicator`, `UpdateStatusIndicator`, `UpdateErrorView`.
+  - Added JVM unit tests under `android/universal-updater/src/test/kotlin/io/universalupdater/`.
+  - Updated `.github/workflows/ci.yml` with `android-jni-build` and `android-library` jobs, and added `docs/ANDROID_INTEGRATION.md`.
 
 ## Not yet implemented (next phases)
+- [ ] Run Android NDK multi-ABI build, Gradle unit tests, Compose UI/instrumentation tests, and real-device `PackageInstaller` tests in CI or an Android SDK host (not installed in this container).
 - [ ] Parallel multi-range segmented downloads (4 concurrent byte ranges for large files).
-- [ ] Android adapter (Kotlin, Jetpack Compose, JNI/UniFFI bridge, WorkManager, `StatFs`, APK signature check, `PackageInstaller` handoff).
 - [ ] Flutter adapter (Dart, `flutter_rust_bridge`).
 - [ ] Apple adapter (Swift, SPM, XCFramework).
 - [ ] Desktop native platform adapters.

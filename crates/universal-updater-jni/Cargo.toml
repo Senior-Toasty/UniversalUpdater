@@ -1,0 +1,42 @@
+[package]
+name = "universal-updater-jni"
+description = "JNI bridge exposing universal-updater-core to the native Android SDK"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+test-insecure-http = ["universal-updater-core/test-insecure-http"]
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+jni = "0.21"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+tracing = "0.1"
+universal-updater-core = { path = "../universal-updater-core" }
+
+[dev-dependencies]
+ed25519-dalek = { version = "2.1", default-features = false, features = ["std"] }
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+universal-updater-core = { path = "../universal-updater-core", features = ["signing", "test-insecure-http"] }
+
+# Rust 2024 requires unsafe(no_mangle) on exported JNI symbols; keep core strictly forbid(unsafe_code).
+[lints.rust]
+unsafe_code = "allow"
+missing_docs = "warn"
+
+[lints.clippy]
+all = "warn"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"

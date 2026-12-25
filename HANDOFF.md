@@ -1,22 +1,28 @@
 # Handoff
 
 ## Current state
-Phase 1 (Rust shared update core), Phase 2 (modular secure download engine), and Phase 3 (update orchestration, 14-state machine, ordered event bus, durable session persistence & recovery) in `crates/universal-updater-core` are implemented and documented.
+- **Phases 1–3 (`crates/universal-updater-core`)**: Implemented and verified (`cargo fmt`, `clippy`, `test`, `doc` all pass).
+- **Phase 4 (`crates/universal-updater-jni`, `android/universal-updater`, `android/universal-updater-compose`)**: Implemented.
+  - Verified locally on `x86_64-unknown-linux-gnu`: `universal-updater-core` (45 tests) + `universal-updater-jni` (3 tests + release `libuniversal_updater_jni.so` build), `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`, and `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`.
+  - **Not executed locally**: Android NDK multi-ABI `.so` compilation, `./gradlew` / `gradle` Kotlin compilation, JVM/instrumentation tests, Compose rendering, or device APK installation (this container has no JDK, Gradle, Android SDK, Android NDK, Android Rust targets, or emulator).
+- Flutter, Apple, and Desktop adapters are not yet implemented. `themes/catalog/` and `docs/THEMES_SDK_SPEC.md` remain untouched.
 
-Platform adapters (Android, Flutter, Apple, Desktop) have **not** been implemented or tested yet. `themes/catalog/` and `docs/THEMES_SDK_SPEC.md` remain a separate untouched module.
+## Phase 4 deliverables added/updated
+- `crates/universal-updater-jni/` (`Cargo.toml`, `src/{lib,protocol,bridge,jni_exports}.rs`, `tests/jni_bridge_contract.rs`)
+- `scripts/build-android-jni.sh`
+- `android/` (`settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml`)
+- `android/universal-updater/` (core library, manifest, restricted `FileProvider` XML, ProGuard/R8 rules, Kotlin SDK, 5 JVM test files)
+- `android/universal-updater-compose/` (optional Material 3 Compose components)
+- `.github/workflows/ci.yml` (`rust-core`, `android-jni-build`, `android-library` jobs)
+- `docs/ANDROID_INTEGRATION.md`
 
-## Phase 3 deliverables added/updated
-- `crates/universal-updater-core/src/{events,session,orchestrator}.rs`
-- `crates/universal-updater-core/src/{error,state,updater,lib}.rs`
-- `crates/universal-updater-core/tests/orchestration_phase3.rs`
-- `docs/ORCHESTRATION.md`
-- `docs/API_AND_INTEGRATION.md`
-
-## Next recommended task
-Phase 4 / Platform Adapter Integration (starting with Android):
-1. Introduce a thin JNI/UniFFI bridge crate wrapping `UpdateOrchestrator`.
-2. Wire `PackageManager` installed version lookup, `WorkManager` periodic checks (`>= 15 min`), `StatFs`-backed `StorageSpaceChecker`, secure host `SessionStore` (or `FileSessionStore` in app-private storage), and startup `recover_sessions()` + `cleanup_expired_sessions()`.
-3. Hand off `VerifiedUpdateArtifact` strictly through Android's authorized `PackageInstaller` session API after verifying package name and signing certificate, reporting `mark_installation_pending` / `mark_installation_completed`.
+## Next recommended steps
+1. Run the GitHub Actions workflow (or build on a workstation with JDK 17, Android SDK 35, Android NDK `r27c`, and `cargo-ndk`):
+   - `bash scripts/build-android-jni.sh`
+   - `gradle :universal-updater:testDebugUnitTest :universal-updater:assembleRelease :universal-updater-compose:assembleRelease` (from `android/`)
+2. Optional: generate and commit the Gradle wrapper (`gradle wrapper` in `android/`).
+3. Run instrumentation/device tests covering WorkManager background execution, `POST_NOTIFICATIONS` on API 33+, `EncryptedSharedPreferences`, and `PackageInstaller` user-confirmation & cancellation flows.
+4. Proceed to Phase 5 (Flutter / Apple / Desktop adapter) only after Android CI is green.
 
 ## Required reading
 - `rulestofollow.md`
@@ -24,5 +30,6 @@ Phase 4 / Platform Adapter Integration (starting with Android):
 - `docs/MANIFEST_SPEC.md`
 - `docs/DOWNLOAD_ENGINE.md`
 - `docs/ORCHESTRATION.md`
+- `docs/ANDROID_INTEGRATION.md`
 - `docs/API_AND_INTEGRATION.md`
 - `ORION_FEATURES.md`

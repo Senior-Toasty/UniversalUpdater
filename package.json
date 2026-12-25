@@ -1,0 +1,11 @@
+{
+  "name": "universal-updater-docs-preview",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/preview-docs.mjs",
+    "build": "node scripts/preview-docs.mjs --check",
+    "start": "node scripts/preview-docs.mjs"
+  }
+}
