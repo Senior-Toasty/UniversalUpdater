@@ -1,0 +1,4 @@
+/target/
+*.part
+*.part.meta
+.DS_Store

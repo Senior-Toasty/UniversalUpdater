@@ -1,0 +1,44 @@
+# API, Security Model, and Platform Integration Guide
+
+## Module Status
+- **`crates/universal-updater-core` (Rust 2024)**: Implemented and tested.
+- **Android adapter (Kotlin/Compose/JNI/WorkManager)**: Planned — **not yet implemented**.
+- **Flutter adapter (Dart/`flutter_rust_bridge`)**: Planned — **not yet implemented**.
+- **Apple adapter (Swift/SPM/XCFramework)**: Planned — **not yet implemented**.
+- **Desktop native adapters**: Planned — **not yet implemented**.
+
+Universal Themes (`themes/catalog/`) remains a separate, independent module and is not a dependency of `universal-updater-core`.
+
+## Core Public API
+All primary types are re-exported from the crate root `universal_updater_core`. See [Download Engine Guide (Phase 2)](DOWNLOAD_ENGINE.md) for detailed configuration, resume, recovery, conflict, and quarantine behavior.
+
+- **Initialization**: `Updater::builder(app_id, installed_version, target, download_dir)` with `with_trusted_keys`, `with_policy`, `with_provider`, `with_anti_replay_state`, `with_cached_release`, and `with_storage_checker`.
+- **Providers**: `UpdateProvider` trait (`Send + Sync`, `async_trait`) and `GitHubReleasesProvider` (`public_repo(owner, repo)` or `new(GitHubReleasesConfig)`). Additional providers can be registered via `updater.register_provider(arc_provider)`.
+- **Policies & Channels**: `UpdatePolicy`, `ReleaseChannel` (`Stable`, `Prerelease`), `UpdateCheckMode`, `NetworkFailurePolicy`, `RetryPolicy`, `UpdateEligibility`.
+- **Checking**: `updater.check_for_updates()`, `updater.check_with_provider(id, now)`, `updater.check_with_manifest(raw_json, now)`.
+- **Downloading & Verification**: `updater.download_verified_update(&verified_manifest)`, `updater.pause_download()`, `updater.resume_download(&verified_manifest)`, `updater.cancel_download()`, `updater.recover_interrupted_downloads()`, `updater.verify_asset(path, &verified_manifest, delete_on_failure)`, plus direct `DownloadEngine` task APIs (`create_download`, `start_download`, `pause`, `resume`, `cancel`, `progress`, `status`, `completed_path`, `recover_interrupted`, `verify_integrity`).
+- **State & Events**: `updater.state()`, `updater.subscribe()` returning `broadcast::Receiver<UpdateEvent>`.
+- **Persistence hooks**: `updater.export_anti_replay_state()` and `updater.latest_release()` so host adapters persist anti-replay watermarks and cached metadata safely across restarts.
+
+## Security Assumptions & Guarantees
+- **Untrusted transport**: All API responses, release tags, download URLs, and binary assets are treated as untrusted.
+- **HTTPS only**: `UrlPolicy::strict_https()` is enabled by default. Non-HTTPS URLs, embedded credentials, and HTTPS-to-HTTP redirect downgrades are rejected. Certificate validation is never disabled.
+- **Token scoping**: Optional GitHub bearer tokens are sent **only** to the exact configured API origin (`scheme + host + port`), never to download CDNs or third-party hosts.
+- **Trusted digests only**: Provider-advertised unsigned digests (`ReleaseAsset::unsigned_digest`) are informational only. Downloads require an expected SHA-256 derived from a `VerifiedManifest`.
+- **Safe storage & no auto-execution**: Assets stream to unique hidden `.part` files inside the caller-configured directory using buffered writes, pass `sync_all()`, size, and constant-time SHA-256 checks before atomic rename, have Unix execute bits cleared (`0o644`), and are never executed by the core.
+- **HTML error rejection**: Responses with `text/html`/`application/xhtml+xml` or leading `<!doctype html`/`<html` bytes terminate immediately without retry and remove or quarantine partial files.
+
+## Known Limitations (Phase 2)
+1. **No parallel multi-range download segments yet**: Downloads stream over a single connection with HTTP `Range`/`If-Range` resume. Multi-range parallel downloading (4 segments for large files) is deferred to a later milestone.
+2. **Storage free-space detection**: Without a host-provided `StorageSpaceChecker`, the core relies on OS `ErrorKind::StorageFull` responses during write. Host adapters should supply a platform checker (`StatFs` on Android, etc.).
+3. **Manifest signing key distribution**: Out-of-band pinning and rotation of public keys in `TrustedKeyStore` is owned by the host application.
+4. **Anti-replay persistence**: The core is stateless across process restarts; host adapters must persist and restore `AntiReplayState` in tamper-resistant storage.
+5. **No platform package-signature verification**: APK/IPA/MSIX/codesign verification is platform-specific and must be executed by each native adapter after the core emits `UpdateState::Verified`.
+6. **Clock accuracy**: Manifest expiry and future-skew checks depend on the device clock; strongly skewed clocks may reject valid manifests or accept recently expired ones until synced.
+
+## Planned Android Adapter Boundary (Next Phase)
+- Expose a thin JNI bridge wrapping `Updater` with a Tokio runtime owned by the native library.
+- Pass the installed version from `PackageManager` (never a cached value).
+- Schedule periodic checks with `WorkManager` (`>= 15 min`, respecting network type, battery, and storage constraints).
+- Supply a `StorageSpaceChecker` backed by Android `StatFs`.
+- Hand off verified APKs strictly to Android's authorized `PackageInstaller` session API after checking `canRequestPackageInstalls()` and verifying APK package name and signing certificate match the installed app. Never attempt silent root/Shizuku installs or automatic execution.

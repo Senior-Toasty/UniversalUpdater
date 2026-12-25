@@ -1,0 +1,37 @@
+[package]
+name = "universal-updater-core"
+description = "Cross-platform shared update engine core for UniversalUpdater"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = []
+# Enables manifest signing helpers for release pipelines and tooling.
+# Never embed private signing keys in client applications.
+signing = []
+# Enables explicit opt-in to non-HTTPS URLs for local integration tests.
+test-insecure-http = []
+
+[dependencies]
+async-trait = "0.1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+ed25519-dalek = { version = "2.1", default-features = false, features = ["std"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "rt", "sync", "time"] }
+tracing = "0.1"
+url = "2"
+
+[dev-dependencies]
+proptest = "1"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+universal-updater-core = { path = ".", features = ["signing", "test-insecure-http"] }
+
+[lints]
+workspace = true
