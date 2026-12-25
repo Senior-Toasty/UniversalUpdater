@@ -1,0 +1,62 @@
+[
+  {
+    "id": "mint_club",
+    "name": "Mint Club",
+    "category": "Active",
+    "primary": "#00523E",
+    "accent": "#00523E",
+    "background": "#F8FAF7",
+    "surface": "#F8FAF7",
+    "text": "#191C1B",
+    "board": {
+      "lightSquare": "#FAFBF9",
+      "darkSquare": "#94C9B1",
+      "highlight": "#F7E57C"
+    }
+  },
+  {
+    "id": "sky_mist",
+    "name": "Sky Mist",
+    "category": "Cool",
+    "primary": "#003EA9",
+    "accent": "#003EA9",
+    "background": "#E6EEFF",
+    "surface": "#EEF3FC",
+    "text": "#191C1B",
+    "board": {
+      "lightSquare": "#F3F6FD",
+      "darkSquare": "#DBE1FF",
+      "highlight": "#F7E57C"
+    }
+  },
+  {
+    "id": "sunny_oak",
+    "name": "Sunny Oak",
+    "category": "Warm",
+    "primary": "#AC331B",
+    "accent": "#3F4944",
+    "background": "#FFF4C2",
+    "surface": "#F7F0DC",
+    "text": "#191C1B",
+    "board": {
+      "lightSquare": "#FAF6EB",
+      "darkSquare": "#E1E3E0",
+      "highlight": "#F7E57C"
+    }
+  },
+  {
+    "id": "coral_clay",
+    "name": "Coral Clay",
+    "category": "Playful",
+    "primary": "#AC331B",
+    "accent": "#AC331B",
+    "background": "#FFE6E0",
+    "surface": "#FBEEEA",
+    "text": "#191C1B",
+    "board": {
+      "lightSquare": "#FDF3F0",
+      "darkSquare": "#FFDAD3",
+      "highlight": "#F7E57C"
+    }
+  }
+]
