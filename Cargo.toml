@@ -26,3 +26,12 @@ expect_used = "deny"
 panic = "deny"
 todo = "deny"
 unimplemented = "deny"
+
+# Tuned release profile for smaller native artifacts and better cross-crate optimization.
+# Keep default `panic = "unwind"` because `universal-updater-jni` uses `std::panic::catch_unwind`
+# across the JNI boundary.
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

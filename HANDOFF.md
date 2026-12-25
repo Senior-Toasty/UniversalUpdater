@@ -12,7 +12,15 @@
   - **Not executed locally**: `cargo fmt`/`clippy`/`test`/`doc`, `cargo audit`/`cargo deny` (no `Cargo.lock`), Android Gradle tests, and Apple Swift tests. This Linux container has no `rustc`, `cargo`, `swift`, `xcodebuild`, `clang`, Android SDK, or `.git` history.
 - **Phase 10 (Independent Security Audit & Remediation)**: Completed source-level adversarial audit (`SEC-001`–`SEC-018`), remediated all actionable confirmed findings, added `security_phase10.rs` suites (core + desktop), and documented accepted/deferred risks without fabricating SHAs or unavailable test/scanner runs.
   - **Not executed locally**: `cargo fmt`/`clippy`/`test`/`doc`, `cargo audit`/`cargo deny`, Android Gradle tests, and Apple Swift tests (toolchains unavailable in this container; no `Cargo.lock`/`deny.toml`/`.git`).
+- **Phase 11 (Performance & Resource Optimization)**: Recorded honest baseline in `docs/PERFORMANCE_BASELINE.md` before modifying code, applied targeted core/HTTP/Cargo/bridge/mobile optimizations preserving all security controls and public APIs, added zero-dependency `perf_benchmarks_phase11.rs`, and documented results/resources/decisions.
+  - **Not executed locally**: release builds, `cargo test`/`clippy`, `perf_benchmarks_phase11.rs` timings, RSS/CPU profiles, and binary-size measurements (Rust/Android/Apple/Desktop toolchains unavailable in this container).
 - `themes/catalog/` and `docs/THEMES_SDK_SPEC.md` remain untouched.
+
+## Phase 11 deliverables added/updated
+- Docs: `docs/PERFORMANCE_BASELINE.md`, `docs/PERFORMANCE_RESULTS.md`, `docs/RESOURCE_USAGE.md`, `docs/OPTIMIZATION_DECISIONS.md`
+- Build & dependencies: `Cargo.toml` (`[profile.release]` keeping `panic = "unwind"`), `crates/universal-updater-core/Cargo.toml` (removed unused `reqwest` `"json"` feature)
+- Core & adapters: `crates/universal-updater-core/src/{security,manifest}.rs`, `src/download/{http,mod}.rs`, `src/provider/http.rs`, `crates/universal-updater-jni/src/bridge.rs`, `crates/universal-updater-flutter/src/runtime.rs`, `crates/universal-updater-apple/src/runtime.rs`, `android/universal-updater/src/main/kotlin/io/universalupdater/orchestration/AndroidUpdateAdapter.kt`, `apple/Sources/UniversalUpdater/UniversalUpdater.swift`
+- Benchmark harness: `crates/universal-updater-core/tests/perf_benchmarks_phase11.rs`
 
 ## Phase 10 deliverables added/updated
 - Docs: `docs/SECURITY_AUDIT_REPORT.md`, `docs/SECURITY_REMEDIATION_REPORT.md`, `docs/SECURITY_TESTING.md`, `docs/SECURITY_ACCEPTED_RISKS.md`, updated `docs/MANIFEST_SPEC.md` (`29 bytes`) & `docs/SECURITY.md`
@@ -46,11 +54,16 @@
 2. Generate & commit `Cargo.lock` and `deny.toml`, pin GitHub Action SHAs in `.github/workflows/ci.yml`, and run `cargo audit` and `cargo deny check advisories bans sources`.
 3. Run the GitHub Actions CI workflow across `rust-core`, `desktop-windows-and-linux`, `apple-xcframework-and-swift`, and `android-jni-build`/`android-library`.
 4. Review `docs/SECURITY_ACCEPTED_RISKS.md` (Android Keystore fallback, macOS `.dmg`/`.pkg`/notarization, `security-crypto` alpha pin, POSIX `O_NOFOLLOW`).
-5. **Do not begin Phase 11** until Phase 10 passes CI/runtime/supply-chain verification gates.
+5. Run Phase 11 release benchmarks (`cargo test --release -p universal-updater-core --test perf_benchmarks_phase11 -- --ignored --nocapture`) and capture before/after binary sizes and RSS/CPU metrics on native runners.
+6. **Do not begin Phase 12** until Phase 11 passes CI/runtime benchmark and regression verification gates.
 
 ## Required reading
 - `rulestofollow.md`
 - `PROGRESS.md`
+- `docs/PERFORMANCE_BASELINE.md`
+- `docs/PERFORMANCE_RESULTS.md`
+- `docs/RESOURCE_USAGE.md`
+- `docs/OPTIMIZATION_DECISIONS.md`
 - `docs/SECURITY.md`
 - `docs/SECURITY_AUDIT_REPORT.md`
 - `docs/SECURITY_REMEDIATION_REPORT.md`

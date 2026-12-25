@@ -18,6 +18,7 @@ public actor UniversalUpdater {
 
     private var eventCursor: UInt64 = 0
     private var isClosed: Bool = false
+    private var resetPollBackoff: Bool = false
     private var pollTask: Task<Void, Never>?
 
     private var _currentState: UpdateState = .idle
@@ -67,11 +68,18 @@ public actor UniversalUpdater {
         self.handle = createdHandle
 
         self.pollTask = Task { [weak self] in
-            let interval = config.eventPollIntervalNanoseconds
+            let baseInterval = max(config.eventPollIntervalNanoseconds, 1_000_000)
+            let maxIdleInterval = max(baseInterval, 1_000_000_000)
+            var currentInterval = baseInterval
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: interval)
+                try? await Task.sleep(nanoseconds: currentInterval)
                 guard let self else { break }
-                await self.drainEvents()
+                let (drained, shouldReset) = await self.drainEventsWithActivity()
+                if drained > 0 || shouldReset {
+                    currentInterval = baseInterval
+                } else {
+                    currentInterval = min(currentInterval.saturatingMultiplyByTwo(), maxIdleInterval)
+                }
             }
         }
     }
@@ -346,10 +354,22 @@ public actor UniversalUpdater {
     // MARK: - Internal Helpers
 
     func drainEvents() {
-        guard !isClosed else { return }
+        _ = drainEventsCount()
+    }
+
+    private func drainEventsWithActivity() -> (Int, Bool) {
+        let shouldReset = resetPollBackoff
+        resetPollBackoff = false
+        return (drainEventsCount(), shouldReset)
+    }
+
+    private func drainEventsCount() -> Int {
+        guard !isClosed else { return 0 }
         let raw = bridge.pollEvents(handle: handle, afterSequence: eventCursor, maxEvents: 64)
-        guard let batch = try? BridgeCodec.decodePolledEvents(raw) else { return }
+        guard let batch = try? BridgeCodec.decodePolledEvents(raw) else { return 0 }
         eventCursor = batch.nextSequence
+        guard !batch.events.isEmpty else { return 0 }
+        resetPollBackoff = true
         for event in batch.events {
             updateState(event.state)
             switch event.kind {
@@ -365,6 +385,7 @@ public actor UniversalUpdater {
             }
             eventContinuations.values.forEach { $0.yield(event) }
         }
+        return batch.events.count
     }
 
     private func ensureOpen() throws {
@@ -411,4 +432,11 @@ public actor UniversalUpdater {
     private func removeProgressContinuation(_ id: UUID) { progressContinuations.removeValue(forKey: id) }
     private func removeEventContinuation(_ id: UUID) { eventContinuations.removeValue(forKey: id) }
     private func removeErrorContinuation(_ id: UUID) { errorContinuations.removeValue(forKey: id) }
+}
+
+private extension UInt64 {
+    func saturatingMultiplyByTwo() -> UInt64 {
+        let (result, overflow) = self.multipliedReportingOverflow(by: 2)
+        return overflow ? UInt64.max : result
+    }
 }

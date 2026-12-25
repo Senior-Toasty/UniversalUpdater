@@ -4,7 +4,10 @@
 use std::fmt;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use reqwest::header::{ACCEPT, HeaderMap, HeaderName, HeaderValue, RETRY_AFTER, USER_AGENT};
+use reqwest::header::{
+    ACCEPT, HeaderMap, HeaderName, HeaderValue, IF_MODIFIED_SINCE, IF_NONE_MATCH, RETRY_AFTER,
+    USER_AGENT,
+};
 use url::Url;
 
 use crate::error::{Result, UpdaterError};
@@ -55,6 +58,7 @@ impl fmt::Debug for ProviderAuth {
 }
 
 const MAX_RETRY_AFTER_SECS: u64 = 3600;
+const MAX_BODY_PREALLOC_BYTES: usize = 256 * 1024;
 
 const FORBIDDEN_AUTH_HEADERS: &[&str] = &[
     "host",
@@ -175,6 +179,18 @@ pub(crate) struct HttpBytesResponse {
     pub(crate) headers: HeaderMap,
 }
 
+/// Outcome of a bounded conditional HTTP GET (`If-None-Match` / `If-Modified-Since`).
+pub(crate) enum ConditionalGetResponse {
+    /// Server returned a full representation (`2xx`).
+    Modified(HttpBytesResponse),
+    /// Server confirmed the cached representation is unchanged (`304 Not Modified`).
+    NotModified {
+        /// Response headers from the `304` response (e.g., refreshed `ETag`/`Cache-Control`).
+        #[allow(dead_code)]
+        headers: HeaderMap,
+    },
+}
+
 /// Shared HTTP client wrapper enforcing HTTPS, safe redirects with cross-origin
 /// credential stripping, bounded response reads, and retry/backoff policies.
 #[derive(Debug, Clone)]
@@ -232,6 +248,9 @@ impl ProviderHttpClient {
         let client = reqwest::Client::builder()
             .connect_timeout(connect_timeout)
             .timeout(timeout)
+            .pool_idle_timeout(Duration::from_secs(90))
+            .pool_max_idle_per_host(4)
+            .tcp_keepalive(Duration::from_secs(30))
             .min_tls_version(reqwest::tls::Version::TLS_1_2)
             .https_only(url_policy.is_https_only())
             .redirect(reqwest::redirect::Policy::none())
@@ -272,10 +291,34 @@ impl ProviderHttpClient {
         accept: &str,
         max_bytes: u64,
     ) -> Result<HttpBytesResponse> {
+        match self
+            .get_conditional_with_headers(url, accept, max_bytes, None, None)
+            .await?
+        {
+            ConditionalGetResponse::Modified(resp) => Ok(resp),
+            ConditionalGetResponse::NotModified { .. } => Err(UpdaterError::ServerError {
+                status: 304,
+                message: "unexpected HTTP 304 Not Modified without conditional validators"
+                    .to_owned(),
+            }),
+        }
+    }
+
+    pub(crate) async fn get_conditional_with_headers(
+        &self,
+        url: &Url,
+        accept: &str,
+        max_bytes: u64,
+        if_none_match: Option<&str>,
+        if_modified_since: Option<&str>,
+    ) -> Result<ConditionalGetResponse> {
         let max_attempts = self.retry_policy.max_retries.saturating_add(1);
         let mut attempt = 0u32;
         loop {
-            match self.get_once(url, accept, max_bytes).await {
+            match self
+                .get_once(url, accept, max_bytes, if_none_match, if_modified_since)
+                .await
+            {
                 Ok(resp) => return Ok(resp),
                 Err(err) if err.is_retryable() && attempt + 1 < max_attempts => {
                     let delay = self
@@ -294,7 +337,9 @@ impl ProviderHttpClient {
         url: &Url,
         accept: &str,
         max_bytes: u64,
-    ) -> Result<HttpBytesResponse> {
+        if_none_match: Option<&str>,
+        if_modified_since: Option<&str>,
+    ) -> Result<ConditionalGetResponse> {
         if max_bytes == 0 {
             return Err(UpdaterError::InvalidConfig(
                 "max_bytes must be greater than zero".to_owned(),
@@ -305,12 +350,24 @@ impl ProviderHttpClient {
 
         let mut redirects = 0usize;
         let response = loop {
-            let req = self
+            let mut req = self
                 .client
                 .get(current.clone())
                 .header(USER_AGENT, &self.user_agent)
                 .header(ACCEPT, accept);
-            let req = self
+            if let Some(etag) = if_none_match
+                && !etag.is_empty()
+                && !etag.bytes().any(|b| b < 0x20 || b == 0x7f)
+            {
+                req = req.header(IF_NONE_MATCH, etag);
+            }
+            if let Some(lm) = if_modified_since
+                && !lm.is_empty()
+                && !lm.bytes().any(|b| b < 0x20 || b == 0x7f)
+            {
+                req = req.header(IF_MODIFIED_SINCE, lm);
+            }
+            req = self
                 .auth
                 .apply_if_same_origin(req, &current, &self.auth_origin);
 
@@ -346,13 +403,21 @@ impl ProviderHttpClient {
             break resp;
         };
 
-        let headers = response.headers().clone();
         let status = response.status();
+        if status == reqwest::StatusCode::NOT_MODIFIED {
+            if if_none_match.is_some() || if_modified_since.is_some() {
+                return Ok(ConditionalGetResponse::NotModified {
+                    headers: response.headers().clone(),
+                });
+            }
+            return Err(classify_http_status(status.as_u16(), response.headers()));
+        }
         if !status.is_success() {
-            return Err(classify_http_status(status.as_u16(), &headers));
+            return Err(classify_http_status(status.as_u16(), response.headers()));
         }
 
-        if let Some(len) = response.content_length()
+        let content_length = response.content_length();
+        if let Some(len) = content_length
             && len > max_bytes
         {
             return Err(UpdaterError::SizeLimitExceeded {
@@ -361,7 +426,11 @@ impl ProviderHttpClient {
             });
         }
 
-        let mut body = Vec::new();
+        // Safely hint initial capacity without trusting unbounded Content-Length values.
+        let initial_cap = content_length
+            .map(|len| len.min(max_bytes).min(MAX_BODY_PREALLOC_BYTES as u64) as usize)
+            .unwrap_or(0);
+        let mut body = Vec::with_capacity(initial_cap);
         let mut resp = response;
         while let Some(chunk) = resp.chunk().await.map_err(map_reqwest_error)? {
             let next_len = body.len().saturating_add(chunk.len()) as u64;
@@ -374,10 +443,10 @@ impl ProviderHttpClient {
             body.extend_from_slice(&chunk);
         }
 
-        Ok(HttpBytesResponse {
+        Ok(ConditionalGetResponse::Modified(HttpBytesResponse {
             bytes: body,
-            headers,
-        })
+            headers: resp.headers().clone(),
+        }))
     }
 }
 

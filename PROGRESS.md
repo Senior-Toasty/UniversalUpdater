@@ -1,7 +1,7 @@
 # Progress
 
 ## Overall status
-<badge>Phase 10 (Independent Security Audit & Remediation) — Audited, remediated & statically checked; Rust/audit/CI/platform runtime verification pending toolchain hosts</badge>
+<badge>Phase 11 (Performance & Resource Optimization) — Baseline recorded, targeted optimizations & benchmark harness implemented; runtime benchmarks & binary sizes pending toolchain hosts</badge>
 
 ## Completed
 - [x] **Phase 0**: Project governance, architecture direction, licensing boundary documentation.
@@ -66,8 +66,16 @@
   - Added regression test suites `crates/universal-updater-core/tests/security_phase10.rs` and `crates/universal-updater-desktop/tests/security_phase10.rs`.
   - Reports: `docs/SECURITY_AUDIT_REPORT.md`, `docs/SECURITY_REMEDIATION_REPORT.md`, `docs/SECURITY_TESTING.md`, `docs/SECURITY_ACCEPTED_RISKS.md`.
 
+- [x] **Phase 11 (Performance & Resource Optimization)** *(baseline recorded prior to edits; targeted optimizations, release profile, benchmark harness & docs implemented and statically checked; runtime timings, RSS/CPU profiles, and binary sizes require Rust/Android/Apple/Desktop toolchain hosts)*:
+  - Baseline recorded in `docs/PERFORMANCE_BASELINE.md` before code changes (no fabricated measurements).
+  - Cargo & dependency optimization: added `[profile.release]` (`opt-level = 3`, `lto = "thin"`, `codegen-units = 1`, `strip = "symbols"`, preserving `panic = "unwind"` for JNI `catch_unwind`); removed unused `reqwest` `"json"` feature (`0` `.json()` call sites).
+  - Rust core & HTTP optimization: single-pass `redact_credential_substrings`, pre-sized `canonical_signing_bytes`, stack-allocated `looks_like_html_body`, explicit HTTP connection pooling/keep-alive (`download/mod.rs`, `provider/http.rs`), deferred `HeaderMap::clone()`, bounded body preallocation (`256 KiB` cap), and conditional HTTP (`304 Not Modified`) support in `ProviderHttpClient`.
+  - Bridge & adapter optimization: O(1) idle fast path and `Vec::with_capacity` in JNI/Flutter/Apple `EventBuffer::poll`, skipped `EventEnvelope` clone when `receiver_count() == 0` (Flutter/Apple), overflow-safe adaptive idle polling backoff in `AndroidUpdateAdapter.kt` and `UniversalUpdater.swift`.
+  - Repeatable zero-dependency benchmark harness & regression tests: `crates/universal-updater-core/tests/perf_benchmarks_phase11.rs`.
+  - Reports: `docs/PERFORMANCE_BASELINE.md`, `docs/PERFORMANCE_RESULTS.md`, `docs/RESOURCE_USAGE.md`, `docs/OPTIMIZATION_DECISIONS.md`.
+
 ## Not yet implemented / pending verification
-- [ ] Run CI matrix (`rust-core` including `security_phase9.rs`, `security_phase10.rs`, `providers_phase8.rs`, `desktop-windows-and-linux`, `apple-xcframework-and-swift`, `android-jni-build`, `android-library`), generate `Cargo.lock` + `deny.toml`, pin GitHub Action SHAs, and run `cargo audit` / `cargo deny` on hosts with Rust/Xcode/Android SDK installed.
+- [ ] Run CI matrix (`rust-core` including `security_phase9.rs`, `security_phase10.rs`, `providers_phase8.rs`, `perf_benchmarks_phase11.rs -- --ignored --nocapture`, `desktop-windows-and-linux`, `apple-xcframework-and-swift`, `android-jni-build`, `android-library`), generate `Cargo.lock` + `deny.toml`, pin GitHub Action SHAs, and run `cargo audit` / `cargo deny` on hosts with Rust/Xcode/Android SDK installed.
 - [ ] Finish Phase 5 `flutter/universal_updater/` Dart package, native platform plugin adapters, optional widgets, tests, and `docs/FLUTTER_INTEGRATION.md`.
 - [ ] Verify native Windows runtime behavior (Task Scheduler, Toast notifications, Explorer reveal, WOW64 detection) on a physical/CI Windows 10/11 host.
 - [ ] Verify native Linux graphical session behavior (`systemd --user`, `notify-send`, `xdg-open`, package-manager handoff prompts) on Ubuntu/Fedora/Arch desktop hosts.

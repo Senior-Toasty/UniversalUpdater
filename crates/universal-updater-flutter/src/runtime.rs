@@ -98,8 +98,15 @@ impl EventBuffer {
     }
 
     fn poll(&self, after_sequence: u64, max_events: usize) -> FlutterPolledEvents {
+        if self.items.back().is_none_or(|env| env.sequence <= after_sequence) {
+            return FlutterPolledEvents {
+                next_sequence: after_sequence,
+                dropped_count: self.dropped_total,
+                events: Vec::new(),
+            };
+        }
         let limit = max_events.clamp(1, 256);
-        let mut events = Vec::new();
+        let mut events = Vec::with_capacity(limit.min(self.items.len()));
         let mut next_sequence = after_sequence;
         for env in &self.items {
             if env.sequence > after_sequence {
@@ -230,10 +237,14 @@ impl FlutterUpdaterInstance {
         let collector_handle = runtime.spawn(async move {
             while let Some(env) = sub.recv().await {
                 let dto = FlutterEventEnvelope::from(env);
-                if let Ok(mut guard) = buffer_clone.lock() {
-                    guard.push(dto.clone());
+                if tx_clone.receiver_count() > 0 {
+                    if let Ok(mut guard) = buffer_clone.lock() {
+                        guard.push(dto.clone());
+                    }
+                    let _ = tx_clone.send(dto);
+                } else if let Ok(mut guard) = buffer_clone.lock() {
+                    guard.push(dto);
                 }
-                let _ = tx_clone.send(dto);
             }
         });
 

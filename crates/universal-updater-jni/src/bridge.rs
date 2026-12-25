@@ -98,8 +98,15 @@ impl EventBuffer {
     }
 
     fn poll(&self, after_sequence: u64, max_events: usize) -> PolledEventsDto {
+        if self.items.back().is_none_or(|env| env.sequence <= after_sequence) {
+            return PolledEventsDto {
+                next_sequence: after_sequence,
+                dropped_count: self.dropped_total,
+                events: Vec::new(),
+            };
+        }
         let limit = max_events.clamp(1, 256);
-        let mut events = Vec::new();
+        let mut events = Vec::with_capacity(limit.min(self.items.len()));
         let mut next_sequence = after_sequence;
         for env in &self.items {
             if env.sequence > after_sequence {

@@ -77,7 +77,8 @@ impl ManifestPayload {
     /// and option presence tags so serialization is unambiguous across languages.
     #[must_use]
     pub fn canonical_signing_bytes(&self) -> Vec<u8> {
-        let mut buf = Vec::with_capacity(512);
+        let initial_cap = 512usize.saturating_add(self.release_notes.as_ref().map_or(0, String::len));
+        let mut buf = Vec::with_capacity(initial_cap);
         buf.extend_from_slice(SIGNING_DOMAIN_SEPARATOR);
         put_u32(&mut buf, self.schema_version);
         put_str(&mut buf, &self.app_id);

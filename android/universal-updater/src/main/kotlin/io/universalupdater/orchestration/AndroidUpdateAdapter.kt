@@ -57,6 +57,7 @@ class AndroidUpdateAdapter(
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val closed = AtomicBoolean(false)
     private val eventCursor = AtomicLong(0L)
+    private val resetPollBackoff = AtomicBoolean(false)
     private val handle: Long
 
     private val _state = MutableStateFlow(UpdateState.IDLE)
@@ -87,9 +88,19 @@ class AndroidUpdateAdapter(
         )
         handle = JsonCodec.unwrap(bridge.create(initJson))
         pollJob = scope.launch {
+            val baseIntervalMs = eventPollIntervalMs.coerceAtLeast(1L)
+            val maxIdleIntervalMs = maxOf(baseIntervalMs, 1_000L)
+            var currentIntervalMs = baseIntervalMs
             while (isActive && !closed.get()) {
-                drainEvents()
-                delay(eventPollIntervalMs)
+                val drained = drainEventsCount()
+                currentIntervalMs = if (drained > 0 || resetPollBackoff.getAndSet(false)) {
+                    baseIntervalMs
+                } else if (currentIntervalMs >= maxIdleIntervalMs / 2L) {
+                    maxIdleIntervalMs
+                } else {
+                    currentIntervalMs * 2L
+                }
+                delay(currentIntervalMs)
             }
         }
     }
@@ -193,11 +204,17 @@ class AndroidUpdateAdapter(
     }
 
     internal fun drainEvents() {
-        if (closed.get()) return
+        drainEventsCount()
+    }
+
+    private fun drainEventsCount(): Int {
+        if (closed.get()) return 0
+        var drained = 0
         runCatching {
             val raw = bridge.pollEvents(handle, eventCursor.get(), 64)
             val batch = JsonCodec.decodePolledEvents(raw)
             eventCursor.set(batch.nextSequence)
+            drained = batch.events.size
             for (event in batch.events) {
                 _state.value = event.state
                 if (event is UpdaterEvent.DownloadProgressUpdated) {
@@ -215,6 +232,7 @@ class AndroidUpdateAdapter(
                 onEventCallback?.invoke(event)
             }
         }
+        return drained
     }
 
     private fun syncEnvironment() {
@@ -248,6 +266,7 @@ class AndroidUpdateAdapter(
         ensureOpen()
         return try {
             withContext(ioDispatcher) {
+                resetPollBackoff.set(true)
                 val result = block()
                 drainEvents()
                 result

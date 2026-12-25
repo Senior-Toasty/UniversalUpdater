@@ -291,6 +291,9 @@ impl DownloadEngine {
 
         let client = reqwest::Client::builder()
             .connect_timeout(config.connect_timeout)
+            .pool_idle_timeout(Duration::from_secs(90))
+            .pool_max_idle_per_host(4)
+            .tcp_keepalive(Duration::from_secs(30))
             .min_tls_version(reqwest::tls::Version::TLS_1_2)
             .https_only(config.url_policy.is_https_only())
             .redirect(config.url_policy.build_redirect_policy())

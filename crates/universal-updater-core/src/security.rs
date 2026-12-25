@@ -328,12 +328,9 @@ fn redact_credential_substrings(input: &str) -> String {
         "token=",
     ];
     let mut out = input.to_owned();
+    let mut lower = out.to_ascii_lowercase();
     let mut cursor = 0usize;
-    loop {
-        let lower = out.to_ascii_lowercase();
-        if cursor >= lower.len() {
-            break;
-        }
+    while cursor < lower.len() {
         let next = prefixes
             .iter()
             .filter_map(|p| lower[cursor..].find(p).map(|rel| (cursor + rel, *p)))
@@ -357,11 +354,8 @@ fn redact_credential_substrings(input: &str) -> String {
         // For multi-word Authorization / Proxy-Authorization headers (e.g., "Basic <cred>"
         // or "Bearer <token>"), redact the credential token following the auth scheme as well.
         if matches!(prefix, "authorization:" | "proxy-authorization:") && val_end > val_start {
-            let scheme = out[val_start..val_end].to_ascii_lowercase();
-            if matches!(
-                scheme.as_str(),
-                "bearer" | "basic" | "token" | "digest" | "negotiate"
-            ) {
+            let scheme = &lower[val_start..val_end];
+            if matches!(scheme, "bearer" | "basic" | "token" | "digest" | "negotiate") {
                 let mut cred_start = val_end;
                 while cred_start < out.len() && out.as_bytes()[cred_start].is_ascii_whitespace() {
                     cred_start += 1;
@@ -381,6 +375,7 @@ fn redact_credential_substrings(input: &str) -> String {
         }
         if val_end > val_start && &out[val_start..val_end] != "[REDACTED]" {
             out.replace_range(val_start..val_end, "[REDACTED]");
+            lower.replace_range(val_start..val_end, "[redacted]");
             cursor = val_start + "[REDACTED]".len();
         } else {
             cursor = pos + plen;
