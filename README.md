@@ -12,6 +12,7 @@ A reusable cross-platform application update system providing one shared Rust up
 - **Phase 10 (Independent Security Audit & Remediation)**: Source audit (`SEC-001`–`SEC-018`) completed and actionable confirmed findings remediated; CI/runtime verification pending toolchain hosts.
 - **Phase 11 (Performance & Resource Optimization)**: Baseline recorded, `[profile.release]` tuned (keeping `panic = "unwind"` for JNI), unused `reqwest` `"json"` feature removed, HTTP pooling & conditional `304` added, allocations/idle polling reduced, zero-dependency benchmark harness added.
 - **Phase 12 (Packaging, Distribution & DX)**: Both **UniversalUpdater** (`0.1.0`) and **Universal Themes** (`0.1.0`, exact 84 themes) packaged independently across Rust, Android (Maven publishing configs), Flutter/Dart, and Apple SPM, with `scripts/validate-packages.mjs`, real quickstart examples, and non-publishing release staging workflow.
+- **Phase 13 (Final QA & Release Readiness — Final Phase)**: Verdict **`NOT RELEASE-READY`** — all static checks passed and defects `QA-001`–`QA-004` were fixed, but native CI/toolchain builds, `Cargo.lock`/`cargo audit`, FRB Dart bindings, and runtime benchmarks remain pending hosts with toolchains installed. See [Release Readiness](docs/RELEASE_READINESS.md) and [Final QA Report](docs/FINAL_QA_REPORT.md).
 
 ## Architecture
 - **UniversalUpdater Core (`crates/universal-updater-core`, Rust 2024)**: Semantic versioning (3- and 4-part + prerelease), channel/mandatory/downgrade policies, platform/architecture asset selection, versioned signed JSON manifests (deterministic binary Ed25519 signing), modular release providers (`github`, `gitlab`, `generic_https`, `self_hosted`), streaming download engine with resume & recovery, 14-state lifecycle machine, bounded event bus, durable session persistence, `UpdateOrchestrator`, and `Updater` facade.
@@ -19,6 +20,7 @@ A reusable cross-platform application update system providing one shared Rust up
 - **Universal Themes SDK (Independent, zero updater dependencies)**: Canonical 84-theme catalogue (`80` shipped palettes + `4` built-in themes + exact `No Way Home` `SYSTEM`/`LIGHT`/`DARK`/`THIRD` variants + `38` legacy migration aliases) packaged independently in `crates/universal-themes-core`, `android/universal-themes`, `flutter/universal_themes`, and `themes/apple/`.
 
 ## Documentation
+- [Final QA Report](docs/FINAL_QA_REPORT.md) · [Release Readiness](docs/RELEASE_READINESS.md) · [Requirements Traceability](docs/REQUIREMENTS_TRACEABILITY.md) · [Supported Platforms](docs/SUPPORTED_PLATFORMS.md) · [Known Limitations](docs/KNOWN_LIMITATIONS.md) · [Final Release Checklist](docs/FINAL_RELEASE_CHECKLIST.md)
 - [Packaging, Distribution & Independent Versioning (Phase 12)](docs/PACKAGING_AND_DISTRIBUTION.md)
 - [Supported Platforms & Version Compatibility Matrix](docs/COMPATIBILITY_MATRIX.md)
 - [Troubleshooting Guide](docs/TROUBLESHOOTING.md)

@@ -1,7 +1,7 @@
 # Progress
 
 ## Overall status
-<badge>Phase 12 (Packaging, Distribution & DX) — Both SDKs independently packaged, 84-theme catalog verified across 5 copies, non-publishing CI ready; native toolchain builds pending hosts</badge>
+<badge>Phase 13 (Final QA & Release Readiness) — NOT RELEASE-READY (static checks passed & QA-001–QA-004 fixed; native CI/toolchains, FRB bindings, Cargo.lock/audit & benchmarks pending)</badge>
 
 ## Completed
 - [x] **Phase 0**: Project governance, architecture direction, licensing boundary documentation.
@@ -79,6 +79,11 @@
   - Packaged **UniversalUpdater** (`0.1.0`, zero theme dependencies) with crates.io-ready Cargo metadata, Android Maven publishing (`io.universalupdater:*`), `flutter/universal_updater` contract package (FRB v2–ready), and `updater_quickstart.rs` example.
   - Added `scripts/validate-packages.mjs`, independent `universal-themes` CI job in `.github/workflows/ci.yml`, and non-auto-publishing `.github/workflows/release-packages.yml` staging artifacts with `SHA256SUMS.txt`.
   - Docs created/updated: `README.md`, `CONTRIBUTING.md`, `RELEASING.md`, `crates/universal-updater-core/{README,CHANGELOG}.md`, `crates/universal-themes-core/{README,CHANGELOG}.md`, `docs/{PACKAGING_AND_DISTRIBUTION,COMPATIBILITY_MATRIX,TROUBLESHOOTING}.md`.
+
+- [x] **Phase 13 (Final QA, Integration & Release Readiness — Final Phase, no Phase 14)** *(Verdict: **`NOT RELEASE-READY`** pending native toolchain/CI/supply-chain/FRB/benchmark gates)*:
+  - Fixed defects `QA-001` (`MAX_SNAPSHOT_BYTES = 4 MiB` + blank-ID rejection in `universal-themes-core::import_snapshot_json`), `QA-002` (removed Swift force-unwrap, added whitespace trim, `withAlpha`/`compositeOver`), `QA-003` (added Dart `withAlpha`/`compositeOver`), `QA-004` (clarified pure-Dart `assets/catalog/` loading), and added regression test `snapshot_import_rejects_oversized_and_duplicate_ids` (`QA-005`).
+  - Verified statically: `scripts/validate-packages.mjs` (`0` errors, 84 themes, 5-copy SHA-256 parity, 5/5 composited WCAG `>= 4.5:1`), `theme_index.json` (`84/84`, `0` mismatches), `README.md` (`20/20` links valid), `0` secrets, least-privilege CI (`contents: read`), `0` auto-publish commands.
+  - Reports: `docs/REQUIREMENTS_TRACEABILITY.md`, `docs/FINAL_QA_REPORT.md`, `docs/RELEASE_READINESS.md`, `docs/SUPPORTED_PLATFORMS.md`, `docs/KNOWN_LIMITATIONS.md`, `docs/FINAL_RELEASE_CHECKLIST.md`.
 
 ## Not yet implemented / pending verification
 - [ ] Run CI matrix (`rust-core`, `universal-themes`, `desktop-windows-and-linux`, `apple-xcframework-and-swift`, `android-jni-build`, `android-library`, `release-packages.yml` dry run), generate `Cargo.lock` + `deny.toml`, pin GitHub Action SHAs, run `flutter_rust_bridge_codegen` for `flutter/universal_updater`, and run `cargo audit` / `cargo deny` on hosts with toolchains installed.

@@ -128,3 +128,18 @@ fn snapshot_export_and_import_round_trip() {
     assert_eq!(imported.themes.len(), EXPECTED_TOTAL_BASE_THEMES);
     assert_eq!(imported.dedup_map.len(), 38);
 }
+
+#[test]
+fn snapshot_import_rejects_oversized_and_duplicate_ids() {
+    let oversized = " ".repeat(4 * 1024 * 1024 + 1);
+    assert!(ThemeCatalog::import_snapshot_json(&oversized).is_err());
+
+    let catalog = ThemeCatalog::load_embedded().unwrap();
+    let mut snapshot =
+        ThemeCatalog::import_snapshot_json(&catalog.export_snapshot_json().unwrap()).unwrap();
+    if let Some(first) = snapshot.themes.first().cloned() {
+        snapshot.themes.push(first);
+    }
+    let dup_json = serde_json::to_string(&snapshot).unwrap();
+    assert!(ThemeCatalog::import_snapshot_json(&dup_json).is_err());
+}

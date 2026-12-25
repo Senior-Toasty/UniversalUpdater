@@ -718,10 +718,21 @@ impl ThemeCatalog {
 
     /// Parses and validates an exported [`ThemeCatalogSnapshot`] JSON document.
     pub fn import_snapshot_json(raw_json: &str) -> Result<ThemeCatalogSnapshot> {
+        const MAX_SNAPSHOT_BYTES: usize = 4 * 1024 * 1024;
+        if raw_json.len() > MAX_SNAPSHOT_BYTES {
+            return Err(ThemeError::InvalidCatalog(format!(
+                "snapshot exceeds maximum size of {MAX_SNAPSHOT_BYTES} bytes"
+            )));
+        }
         let snapshot: ThemeCatalogSnapshot =
             serde_json::from_str(raw_json).map_err(|e| ThemeError::Json(e.to_string()))?;
         let mut seen = BTreeSet::new();
         for theme in &snapshot.themes {
+            if theme.id.trim().is_empty() {
+                return Err(ThemeError::InvalidCatalog(
+                    "snapshot contains a theme with an empty id".to_owned(),
+                ));
+            }
             if !seen.insert(theme.id.as_str()) {
                 return Err(ThemeError::InvalidCatalog(format!(
                     "duplicate theme id '{}' in snapshot",

@@ -72,6 +72,20 @@ public struct ThemeColor: Equatable, Hashable, Sendable {
         return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
     }
 
+    public func withAlpha(_ alpha: Double) -> ThemeColor {
+        let clamped = min(max(alpha, 0.0), 1.0)
+        return ThemeColor(a: UInt8((clamped * 255.0).rounded()), r: r, g: g, b: b)
+    }
+
+    public func compositeOver(_ background: ThemeColor) -> ThemeColor {
+        let alpha = Double(a) / 255.0
+        let inv = 1.0 - alpha
+        func blend(_ fg: UInt8, _ bg: UInt8) -> UInt8 {
+            UInt8(min(max((Double(fg) * alpha + Double(bg) * inv).rounded(), 0.0), 255.0))
+        }
+        return ThemeColor(a: 0xFF, r: blend(r, background.r), g: blend(g, background.g), b: blend(b, background.b))
+    }
+
     public func contrastRatio(with other: ThemeColor) -> Double {
         let l1 = relativeLuminance
         let l2 = other.relativeLuminance
@@ -195,7 +209,8 @@ public final class ThemeCatalog: Sendable {
         var all: [ThemeDefinition] = []
         var map: [String: ThemeDefinition] = [:]
         for raw in shipped {
-            let id = (raw.id?.isEmpty == false ? raw.id! : resolvePaletteSlug(raw.name))
+            let trimmedId = raw.id?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let id = (trimmedId?.isEmpty == false ? trimmedId : nil) ?? Self.resolvePaletteSlug(raw.name)
             let primary = try ThemeColor.parseHex(raw.primary)
             let accent = try ThemeColor.parseHex(raw.accent)
             let background = try ThemeColor.parseHex(raw.background)

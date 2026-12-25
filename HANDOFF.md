@@ -16,7 +16,12 @@
   - **Not executed locally**: release builds, `cargo test`/`clippy`, `perf_benchmarks_phase11.rs` timings, RSS/CPU profiles, and binary-size measurements (Rust/Android/Apple/Desktop toolchains unavailable in this container).
 - **Phase 12 (Packaging, Distribution & DX)**: Established independent SDK packaging across Rust, Android (Maven publishing), Flutter/Dart, and Apple SPM for both `UniversalUpdater` (`0.1.0`) and `Universal Themes` (`0.1.0`), verified exact 84-theme catalog parity across all 5 copies + all 5 No Way Home Third-mode composited WCAG `>= 4.5:1` ratios via `scripts/validate-packages.mjs`, added real quickstart examples, and configured non-publishing release staging CI.
   - **Not executed locally**: `cargo package`/`test`/`clippy`, `gradle assembleRelease`, `flutter pub get`/`analyze`, and `swift test` (toolchains unavailable in this container; no `.git` repo/commit hash).
+- **Phase 13 (Final QA, Integration & Release Readiness — Final Phase)**: Verdict **`NOT RELEASE-READY`**. Fixed `QA-001`–`QA-004` (+ regression test `QA-005`), verified 84/84 catalog & `theme_index.json`, 20/20 README links, 0 secrets, least-privilege CI, and published all 6 final QA documents. Blocking release gates are solely unavailable toolchain executions (`rustc`/`cargo`/`gradle`/`swift`/`flutter`), missing `Cargo.lock`/`deny.toml`/`cargo audit`, ungenerated FRB bindings in `flutter/universal_updater/lib/src/rust/`, and unmeasured runtime benchmarks/artifacts.
 - `themes/catalog/` and `docs/THEMES_SDK_SPEC.md` remain untouched.
+
+## Phase 13 deliverables added/updated
+- Docs: `docs/REQUIREMENTS_TRACEABILITY.md`, `docs/FINAL_QA_REPORT.md`, `docs/RELEASE_READINESS.md`, `docs/SUPPORTED_PLATFORMS.md`, `docs/KNOWN_LIMITATIONS.md`, `docs/FINAL_RELEASE_CHECKLIST.md`
+- Defect fixes: `crates/universal-themes-core/src/lib.rs`, `crates/universal-themes-core/tests/themes_conformance.rs`, `themes/apple/Sources/UniversalThemes/UniversalThemes.swift`, `flutter/universal_themes/lib/universal_themes.dart`, `flutter/universal_themes/README.md`
 
 ## Phase 12 deliverables added/updated
 - Validation & CI: `scripts/validate-packages.mjs`, `.github/workflows/ci.yml` (`universal-themes` job), `.github/workflows/release-packages.yml` (non-auto-publishing artifact staging with `SHA256SUMS.txt`)
@@ -64,7 +69,7 @@
 4. Review `docs/SECURITY_ACCEPTED_RISKS.md` (Android Keystore fallback, macOS `.dmg`/`.pkg`/notarization, `security-crypto` alpha pin, POSIX `O_NOFOLLOW`).
 5. Run Phase 11 release benchmarks (`cargo test --release -p universal-updater-core --test perf_benchmarks_phase11 -- --ignored --nocapture`) and capture before/after binary sizes and RSS/CPU metrics on native runners.
 6. Run `cargo package --no-verify`, `cargo test -p universal-themes-core`, `themes/apple` `swift test`, Android AAR builds, and `scripts/generate-flutter-bindings.sh` on CI/native hosts.
-7. **Do not begin Phase 13** until Phase 12 passes CI packaging and consumer-integration verification gates.
+7. Phase 13 is the **final** development phase (no Phase 14). Flip verdict from **`NOT RELEASE-READY`** to `RELEASE-READY` only after all items in `docs/FINAL_RELEASE_CHECKLIST.md` pass and a maintainer explicitly authorizes publishing.
 
 ## Required reading
 - `rulestofollow.md`

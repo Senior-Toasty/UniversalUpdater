@@ -64,6 +64,18 @@ class ThemeColor {
     return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
   }
 
+  ThemeColor withAlpha(double alpha) {
+    final clamped = alpha.clamp(0.0, 1.0);
+    return ThemeColor((clamped * 255.0).round(), r, g, b);
+  }
+
+  ThemeColor compositeOver(ThemeColor background) {
+    final alpha = a / 255.0;
+    final inv = 1.0 - alpha;
+    int blend(int fg, int bg) => (fg * alpha + bg * inv).round().clamp(0, 255);
+    return ThemeColor(0xFF, blend(r, background.r), blend(g, background.g), blend(b, background.b));
+  }
+
   double contrastRatio(ThemeColor other) {
     final l1 = relativeLuminance();
     final l2 = other.relativeLuminance();
