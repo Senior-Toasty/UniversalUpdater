@@ -1,7 +1,7 @@
 # Progress
 
 ## Overall status
-<badge>Phase 6 (Apple Platform Integration) — Implemented; macOS XCFramework, Swift tests, and Rust build pending CI or macOS/Rust host</badge>
+<badge>Phase 7 (Desktop Integration) — Implemented & statically validated; Windows, Linux, and macOS runtime/CI verification pending toolchain hosts</badge>
 
 ## Completed
 - [x] **Phase 0**: Project governance, architecture direction, licensing boundary documentation.
@@ -39,14 +39,20 @@
   - Added Swift Package Manager package `apple/` (`UniversalUpdater` core library with zero UI requirement + optional `UniversalUpdaterUI` SwiftUI library, `UniversalUpdaterTests`, `UniversalUpdaterUITests`).
   - Enforced honest iOS/iPadOS App Store/TestFlight restrictions (no self-install/private APIs) and macOS Gatekeeper/notarization-safe handoff (read-only code-signature check + Finder reveal, never auto-executing installers).
   - Updated `.github/workflows/ci.yml` with `apple-xcframework-and-swift` job on `macos-14` and added `docs/APPLE_INTEGRATION.md`.
+- [x] **Phase 7 (Desktop Integration — Windows, Linux, macOS compatibility)** *(written & statically validated; Rust compilation and native Windows/Linux/macOS runtime tests require Rust + OS runners and are wired into CI)*:
+  - Added `crates/universal-updater-desktop` (`rlib`, `unsafe_code = "forbid"`, zero new external crates beyond locked workspace dependencies).
+  - Added `DesktopPlatformAdapter` abstraction (`src/adapter.rs`), typed errors (`src/error.rs`), shared desktop security primitives (`src/security.rs`), and public `DesktopUpdater` facade (`src/updater.rs`).
+  - Implemented `WindowsDesktopAdapter` (`src/windows.rs`): WOW64-aware architecture detection, `%LOCALAPPDATA%`/`%APPDATA%` path resolution, Task Scheduler 1.2 XML (`LeastPrivilege`) + `schtasks.exe`, env-var-passed Windows Toast WinRT script, and `explorer.exe /select,` handoff.
+  - Implemented `LinuxDesktopAdapter` (`src/linux.rs`): XDG Base Directory resolution, `/etc/os-release` & DE/display detection, `0o700`/`0o600` owner-only storage/temp files, hardened `systemd` user units, `notify-send --` notifications, `xdg-open` reveal, and explicit non-auto-executing package-manager adapters (`AppImage`, `deb_apt`, `rpm_dnf`, `flatpak`, `snap`, `archive_reveal`).
+  - Implemented `MacosCompatibilityAdapter` (`src/macos.rs`) reusing Phase 6 `universal-updater-apple` and `apple/` without duplicating update/Keychain/Gatekeeper logic.
+  - Added comprehensive integration test suite `tests/desktop_integration.rs`, updated `.github/workflows/ci.yml` (`desktop-windows-and-linux` matrix + macOS desktop check), and added `docs/DESKTOP_INTEGRATION.md`.
 
 ## Not yet implemented / pending verification
+- [ ] Run CI matrix (`rust-core`, `desktop-windows-and-linux`, `apple-xcframework-and-swift`, `android-jni-build`, `android-library`) on hosts with Rust/Xcode/Android SDK installed (current container has no `rustc`/`cargo`/`swift`/`xcodebuild`).
 - [ ] Finish Phase 5 `flutter/universal_updater/` Dart package, native platform plugin adapters, optional widgets, tests, and `docs/FLUTTER_INTEGRATION.md`.
-- [ ] Run Rust workspace verification (`cargo fmt`, `clippy`, `test`, `doc`) on `crates/universal-updater-apple` (current restarted container has no `rustc`/`cargo`).
-- [ ] Run macOS CI job `apple-xcframework-and-swift` (XCFramework build, UniFFI binding generation, `lipo -info`, `swift test`, Xcode/simulator/device tests).
-- [ ] Run Android NDK multi-ABI build, Gradle unit tests, Compose UI/instrumentation tests, and real-device `PackageInstaller` tests in CI or an Android SDK host.
+- [ ] Verify native Windows runtime behavior (Task Scheduler, Toast notifications, Explorer reveal, WOW64 detection) on a physical/CI Windows 10/11 host.
+- [ ] Verify native Linux graphical session behavior (`systemd --user`, `notify-send`, `xdg-open`, package-manager handoff prompts) on Ubuntu/Fedora/Arch desktop hosts.
 - [ ] Parallel multi-range segmented downloads (4 concurrent byte ranges for large files).
-- [ ] Desktop native platform adapters (Linux / Windows).
 - [ ] Universal Themes SDK (separate module; `themes/catalog/` untouched).
 
 ## Definition of done

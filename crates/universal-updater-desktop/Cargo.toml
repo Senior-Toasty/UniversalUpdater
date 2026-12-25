@@ -1,0 +1,35 @@
+[package]
+name = "universal-updater-desktop"
+description = "Native desktop integration SDK (Windows, Linux, and macOS Phase 6 compatibility) built on universal-updater-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "universal_updater_desktop"
+crate-type = ["rlib"]
+
+[features]
+default = []
+# Enables loopback HTTP URLs strictly for local integration tests.
+test-insecure-http = ["universal-updater-core/test-insecure-http"]
+
+[dependencies]
+async-trait = "0.1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "rt-multi-thread", "sync", "time"] }
+tracing = "0.1"
+universal-updater-core = { path = "../universal-updater-core" }
+
+[dev-dependencies]
+ed25519-dalek = { version = "2.1", default-features = false, features = ["std"] }
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+universal-updater-core = { path = "../universal-updater-core", features = ["signing", "test-insecure-http"] }
+
+[lints]
+workspace = true

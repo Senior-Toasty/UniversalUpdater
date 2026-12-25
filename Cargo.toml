@@ -5,6 +5,7 @@ members = [
     "crates/universal-updater-jni",
     "crates/universal-updater-flutter",
     "crates/universal-updater-apple",
+    "crates/universal-updater-desktop",
 ]
 
 [workspace.package]
