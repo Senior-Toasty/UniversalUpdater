@@ -299,7 +299,7 @@ async fn set_private_session_mode(path: &Path) {
     }
 }
 
-async fn ensure_private_session_dir(dir: &Path) -> Result<()> {
+async fn check_session_dir_not_symlink(dir: &Path) -> Result<bool> {
     match tokio::fs::symlink_metadata(dir).await {
         Ok(meta) => {
             if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
@@ -307,17 +307,20 @@ async fn ensure_private_session_dir(dir: &Path) -> Result<()> {
                     "session directory must not be a symlink".to_owned(),
                 ));
             }
+            Ok(true)
         }
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            tokio::fs::create_dir_all(dir).await.map_err(|io_e| {
-                UpdaterError::Persistence(format!("failed to create session dir: {io_e}"))
-            })?;
-        }
-        Err(e) => {
-            return Err(UpdaterError::Persistence(format!(
-                "failed to stat session dir: {e}"
-            )));
-        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(UpdaterError::Persistence(format!(
+            "failed to stat session dir: {e}"
+        ))),
+    }
+}
+
+async fn ensure_private_session_dir(dir: &Path) -> Result<()> {
+    if !check_session_dir_not_symlink(dir).await? {
+        tokio::fs::create_dir_all(dir).await.map_err(|io_e| {
+            UpdaterError::Persistence(format!("failed to create session dir: {io_e}"))
+        })?;
     }
     #[cfg(unix)]
     {
@@ -412,6 +415,9 @@ impl SessionStore for FileSessionStore {
     }
 
     async fn load(&self, session_id: &SessionId) -> Result<Option<PersistedUpdateSession>> {
+        if !check_session_dir_not_symlink(&self.dir).await? {
+            return Ok(None);
+        }
         let path = self.session_path(session_id)?;
         let meta = match tokio::fs::symlink_metadata(&path).await {
             Ok(m) => m,
@@ -445,20 +451,8 @@ impl SessionStore for FileSessionStore {
     }
 
     async fn list(&self) -> Result<Vec<LoadedSessionEntry>> {
-        match tokio::fs::symlink_metadata(&self.dir).await {
-            Ok(meta) => {
-                if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
-                    return Err(UpdaterError::Persistence(
-                        "session directory must not be a symlink".to_owned(),
-                    ));
-                }
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-            Err(e) => {
-                return Err(UpdaterError::Persistence(format!(
-                    "failed to stat session dir: {e}"
-                )));
-            }
+        if !check_session_dir_not_symlink(&self.dir).await? {
+            return Ok(Vec::new());
         }
         let mut entries = tokio::fs::read_dir(&self.dir)
             .await
@@ -539,6 +533,9 @@ impl SessionStore for FileSessionStore {
     }
 
     async fn delete(&self, session_id: &SessionId) -> Result<()> {
+        if !check_session_dir_not_symlink(&self.dir).await? {
+            return Ok(());
+        }
         let path = self.session_path(session_id)?;
         match tokio::fs::symlink_metadata(&path).await {
             Ok(meta) if meta.file_type().is_symlink() => {

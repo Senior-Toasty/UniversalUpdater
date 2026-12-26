@@ -83,18 +83,27 @@ impl Version {
         }
     }
 
-    /// Parses a strict version string without a leading `v` prefix.
+    /// Parses a strict version string without a leading `v` prefix or surrounding whitespace.
     pub fn parse(input: &str) -> Result<Self> {
-        let trimmed = input.trim();
-        if trimmed.is_empty() {
+        if input.is_empty() {
             return Err(UpdaterError::InvalidVersion("version is empty".to_owned()));
         }
-        if trimmed.starts_with('v') || trimmed.starts_with('V') {
+        if input.len() > MAX_VERSION_LEN {
             return Err(UpdaterError::InvalidVersion(format!(
-                "leading 'v' is not allowed in strict version '{trimmed}'"
+                "version exceeds {MAX_VERSION_LEN} bytes"
             )));
         }
-        Self::parse_core(trimmed)
+        if input.chars().any(|c| c.is_whitespace() || c.is_control()) {
+            return Err(UpdaterError::InvalidVersion(
+                "malformed version string".to_owned(),
+            ));
+        }
+        if input.starts_with('v') || input.starts_with('V') {
+            return Err(UpdaterError::InvalidVersion(format!(
+                "leading 'v' is not allowed in strict version '{input}'"
+            )));
+        }
+        Self::parse_core(input)
     }
 
     /// Parses a release tag, permitting a single optional leading `v` or `V`.

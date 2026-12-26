@@ -482,9 +482,33 @@ fn rejects_expired_future_malformed_metadata_replay_and_downgrade() {
     .unwrap_err();
     assert!(matches!(err, UpdaterError::InvalidManifest(_)));
 
-    // Oversized / control-char version string.
+    // Oversized / whitespace / control-char version strings must be rejected without trimming.
     assert!(Version::parse(&format!("{}.0.0", "1".repeat(MAX_VERSION_LEN))).is_err());
-    assert!(Version::parse("1.0.0\n").is_err());
+    for malformed in [
+        "1.0.0\n",
+        "1.0.0\r\n",
+        "1.0.0-alpha.1\n",
+        " 1.0.0",
+        "\t1.0.0",
+        "\n1.0.0",
+        "1.0.0 ",
+        "1.0.0\t",
+        "v1.0.0\n",
+    ] {
+        assert!(
+            Version::parse(malformed).is_err(),
+            "expected strict Version::parse rejection for {malformed:?}"
+        );
+    }
+    // JSON deserialization must also reject non-canonical whitespace/control chars.
+    assert!(serde_json::from_str::<Version>(r#""1.0.0\n""#).is_err());
+    assert!(serde_json::from_str::<Version>(r#"" 1.0.0 ""#).is_err());
+    // Valid standard SemVer, 4-part, prerelease, and build metadata remain accepted.
+    assert!(Version::parse("1.0.0").is_ok());
+    assert!(Version::parse("1.9.9.1").is_ok());
+    assert!(Version::parse("2.0.0-beta.1").is_ok());
+    assert!(Version::parse("1.0.0+build.42").is_ok());
+    assert!(Version::parse("2.0.0-alpha.1+exp.sha.5114f85").is_ok());
 
     // Identifier validation rejects BiDi and control characters.
     assert!(validate_identifier("ok-id_1.2", "app_id").is_ok());
@@ -911,7 +935,7 @@ async fn rejects_symlinks_across_hashing_integrity_recovery_and_session_store() 
     let sessions_dir = dir.join(".sessions");
     std::fs::create_dir_all(&sessions_dir).unwrap();
     let sid = SessionId::new("symlink-session");
-    let session_link = sessions_dir.join("symlink-session.json");
+    let session_link = sessions_dir.join("symlink-session.session.json");
     symlink(&target, &session_link).unwrap();
     let store = FileSessionStore::new(&sessions_dir);
     assert!(store.load(&sid).await.is_err());
@@ -927,6 +951,16 @@ async fn rejects_symlinks_across_hashing_integrity_recovery_and_session_store() 
         "delete must unlink symlink without removing target"
     );
     assert!(!session_link.exists());
+
+    // Symlinked session directory itself is rejected across load/list/delete.
+    let real_sessions_dir = dir.join(".real-sessions");
+    std::fs::create_dir_all(&real_sessions_dir).unwrap();
+    let dir_link = dir.join(".sessions-link");
+    symlink(&real_sessions_dir, &dir_link).unwrap();
+    let linked_store = FileSessionStore::new(&dir_link);
+    assert!(linked_store.load(&sid).await.is_err());
+    assert!(linked_store.list().await.is_err());
+    assert!(linked_store.delete(&sid).await.is_err());
 
     // Symlinked partial metadata file is ignored during recovery discovery.
     let dl_dir = dir.join("downloads");
@@ -980,7 +1014,7 @@ async fn quarantine_and_session_files_use_private_permissions() {
         .permissions()
         .mode()
         & 0o777;
-    let file_mode = std::fs::metadata(sessions_dir.join("perm-session.json"))
+    let file_mode = std::fs::metadata(sessions_dir.join("perm-session.session.json"))
         .unwrap()
         .permissions()
         .mode()
@@ -1084,9 +1118,9 @@ async fn recovery_merges_anti_replay_and_rejects_replayed_or_corrupt_sessions() 
     };
     store.save(&stale_session).await.unwrap();
 
-    // Also drop a corrupt duplicate-key session JSON file.
+    // Also drop a corrupt duplicate-key session JSON file using the real .session.json suffix.
     std::fs::write(
-        dir.join(".sessions").join("dup-corrupt.json"),
+        dir.join(".sessions").join("dup-corrupt.session.json"),
         br#"{"schema_version":1,"schema_version":1}"#,
     )
     .unwrap();
@@ -1109,7 +1143,18 @@ async fn recovery_merges_anti_replay_and_rejects_replayed_or_corrupt_sessions() 
     .unwrap();
 
     let outcomes = orchestrator.recover_sessions(now).await.unwrap();
-    assert!(!outcomes.is_empty());
+    assert!(
+        outcomes
+            .iter()
+            .any(|o| o.session_id.as_str() == "stale-seq-1" && o.discarded),
+        "expected stale-seq-1 to be discarded: {outcomes:?}"
+    );
+    assert!(
+        outcomes
+            .iter()
+            .any(|o| o.session_id.as_str() == "dup-corrupt" && o.discarded),
+        "expected dup-corrupt.session.json to be surfaced and discarded: {outcomes:?}"
+    );
     for outcome in &outcomes {
         assert!(
             outcome.discarded && outcome.verified_artifact.is_none(),
