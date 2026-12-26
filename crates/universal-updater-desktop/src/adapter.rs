@@ -6,9 +6,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
-use universal_updater_core::{
-    MIN_CHECK_INTERVAL, PlatformTarget, VerifiedUpdateArtifact, Version,
-};
+use universal_updater_core::{MIN_CHECK_INTERVAL, PlatformTarget, VerifiedUpdateArtifact, Version};
 
 use crate::error::{DesktopError, DesktopResult};
 use crate::security::SecureTempFile;
@@ -492,11 +490,7 @@ pub trait DesktopPlatformAdapter: Send + Sync {
     fn ensure_secure_storage(&self) -> DesktopResult<()>;
 
     /// Creates an owner-only, non-executable temporary file inside `storage_paths().temp_dir`.
-    fn create_secure_temp_file(
-        &self,
-        prefix: &str,
-        suffix: &str,
-    ) -> DesktopResult<SecureTempFile>;
+    fn create_secure_temp_file(&self, prefix: &str, suffix: &str) -> DesktopResult<SecureTempFile>;
 
     /// Re-verifies artifact containment, symlink safety, exact size, and SHA-256 digest.
     async fn validate_artifact_for_handoff(
@@ -512,7 +506,10 @@ pub trait DesktopPlatformAdapter: Send + Sync {
     fn remove_background_check(&self, task_name: &str) -> DesktopResult<ScheduleOutcome>;
 
     /// Delivers a desktop notification when supported by the active session.
-    fn send_notification(&self, request: &NotificationRequest) -> DesktopResult<NotificationOutcome>;
+    fn send_notification(
+        &self,
+        request: &NotificationRequest,
+    ) -> DesktopResult<NotificationOutcome>;
 
     /// Validates authorization and artifact integrity before safe OS handoff.
     ///

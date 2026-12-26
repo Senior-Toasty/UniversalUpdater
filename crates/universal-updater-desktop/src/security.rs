@@ -228,7 +228,9 @@ pub fn validate_contained_regular_file(
     allowed_root: &Path,
 ) -> DesktopResult<PathBuf> {
     if candidate.as_os_str().is_empty() {
-        return Err(DesktopError::UnsafePath("artifact path is empty".to_owned()));
+        return Err(DesktopError::UnsafePath(
+            "artifact path is empty".to_owned(),
+        ));
     }
     if candidate
         .components()

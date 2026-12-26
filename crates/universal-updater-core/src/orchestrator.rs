@@ -405,7 +405,7 @@ impl UpdateOrchestrator {
             .await
             .get(&id)
             .cloned()
-            .ok_or_else(|| UpdaterError::ProviderNotFound(id))?;
+            .ok_or(UpdaterError::ProviderNotFound(id))?;
         let policy = self.policy.read().await.clone();
         Ok((provider, policy))
     }

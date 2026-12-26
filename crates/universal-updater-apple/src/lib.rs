@@ -13,6 +13,9 @@
 //! - Never bypasses App Store / Gatekeeper / code-signing rules and never
 //!   automatically executes downloaded artifacts.
 
+#[cfg(feature = "uniffi")]
+uniffi::setup_scaffolding!();
+
 pub mod api;
 pub mod dto;
 pub mod runtime;

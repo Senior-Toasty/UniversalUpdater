@@ -6,7 +6,6 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage = "https://github.com/Senior-Toasty/UniversalUpdater"
 documentation = "https://docs.rs/universal-updater-jni"
 keywords = ["updater", "android", "jni", "mobile"]
 categories = ["os::android-apis", "api-bindings"]

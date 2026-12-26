@@ -238,7 +238,11 @@ impl UpdateProvider for GenericHttpsProvider {
         let allow_prerelease = query.include_prerelease && query.channel.allows_prerelease();
         let bytes = self
             .http
-            .get_bounded_bytes(&self.metadata_url, "application/json", query.max_response_bytes)
+            .get_bounded_bytes(
+                &self.metadata_url,
+                "application/json",
+                query.max_response_bytes,
+            )
             .await?;
         let mut releases = self.decode_payload(&bytes, &query.target)?;
         if !allow_prerelease {
@@ -271,7 +275,15 @@ pub fn parse_generic_feed_json(
         "update-manifest.json".to_owned(),
         "manifest.json".to_owned(),
     ];
-    parse_generic_feed_json_inner(raw, "https", base_url, target, url_policy, &manifest_names, true)
+    parse_generic_feed_json_inner(
+        raw,
+        "https",
+        base_url,
+        target,
+        url_policy,
+        &manifest_names,
+        true,
+    )
 }
 
 fn parse_generic_feed_json_inner(
@@ -320,8 +332,7 @@ fn parse_generic_feed_json_inner(
 
         let mut raw_assets = Vec::with_capacity(dto.assets.len());
         for asset in dto.assets {
-            let Ok(resolved_url) =
-                resolve_url(&asset.url, base_url, resolve_relative, url_policy)
+            let Ok(resolved_url) = resolve_url(&asset.url, base_url, resolve_relative, url_policy)
             else {
                 continue;
             };
@@ -354,9 +365,7 @@ fn parse_generic_feed_json_inner(
         }
 
         let is_prerelease = dto.prerelease
-            || dto
-                .channel
-                .is_some_and(|c| c == ReleaseChannel::Prerelease)
+            || dto.channel.is_some_and(|c| c == ReleaseChannel::Prerelease)
             || version.is_prerelease()
             || is_tag_prerelease(&tag);
 
@@ -406,11 +415,10 @@ fn extract_untrusted_preview_from_manifest(
     provider_id: &str,
     manifest_url: &Url,
 ) -> Result<ReleaseInfo> {
-    let parsed = SignedManifest::from_json_bounded(
-        bytes,
-        crate::policy::DEFAULT_MAX_METADATA_SIZE,
-    )
-    .map_err(|e| UpdaterError::MalformedResponse(format!("invalid signed manifest JSON: {e}")))?;
+    let parsed = SignedManifest::from_json_bounded(bytes, crate::policy::DEFAULT_MAX_METADATA_SIZE)
+        .map_err(|e| {
+            UpdaterError::MalformedResponse(format!("invalid signed manifest JSON: {e}"))
+        })?;
     let p = parsed.payload;
     let manifest_asset = ReleaseAsset {
         name: "update-manifest.json".to_owned(),

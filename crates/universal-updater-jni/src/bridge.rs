@@ -98,7 +98,11 @@ impl EventBuffer {
     }
 
     fn poll(&self, after_sequence: u64, max_events: usize) -> PolledEventsDto {
-        if self.items.back().is_none_or(|env| env.sequence <= after_sequence) {
+        if self
+            .items
+            .back()
+            .is_none_or(|env| env.sequence <= after_sequence)
+        {
             return PolledEventsDto {
                 next_sequence: after_sequence,
                 dropped_count: self.dropped_total,

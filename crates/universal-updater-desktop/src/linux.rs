@@ -19,8 +19,7 @@ use universal_updater_core::{Architecture, Platform, PlatformTarget, VerifiedUpd
 use crate::adapter::{
     DesktopCapabilities, DesktopOs, DesktopPlatformAdapter, DesktopPlatformInfo,
     DesktopStoragePaths, HandoffMode, HandoffOutcome, HandoffRequest, LinuxPackageManagerKind,
-    NotificationOutcome, NotificationRequest, NotificationUrgency, ScheduleConfig,
-    ScheduleOutcome,
+    NotificationOutcome, NotificationRequest, NotificationUrgency, ScheduleConfig, ScheduleOutcome,
 };
 use crate::error::{DesktopError, DesktopResult};
 use crate::security::{
@@ -389,7 +388,9 @@ impl LinuxPackageManagerAdapter for FlatpakAdapter {
                 "--".to_owned(),
                 path_str,
             ],
-            instructions: "Install the verified Flatpak bundle in user scope after explicit confirmation.".to_owned(),
+            instructions:
+                "Install the verified Flatpak bundle in user scope after explicit confirmation."
+                    .to_owned(),
         })
     }
 }
@@ -599,11 +600,7 @@ impl DesktopPlatformAdapter for LinuxDesktopAdapter {
         Ok(())
     }
 
-    fn create_secure_temp_file(
-        &self,
-        prefix: &str,
-        suffix: &str,
-    ) -> DesktopResult<SecureTempFile> {
+    fn create_secure_temp_file(&self, prefix: &str, suffix: &str) -> DesktopResult<SecureTempFile> {
         create_private_temp_file(&self.paths.temp_dir, prefix, suffix)
     }
 
@@ -631,8 +628,7 @@ impl DesktopPlatformAdapter for LinuxDesktopAdapter {
 
         if !self.capabilities.supports_background_scheduler {
             return Ok(ScheduleOutcome::Unsupported {
-                reason: "systemd (systemctl) is not available in this Linux environment"
-                    .to_owned(),
+                reason: "systemd (systemctl) is not available in this Linux environment".to_owned(),
             });
         }
 
@@ -721,7 +717,10 @@ impl DesktopPlatformAdapter for LinuxDesktopAdapter {
         }
     }
 
-    fn send_notification(&self, request: &NotificationRequest) -> DesktopResult<NotificationOutcome> {
+    fn send_notification(
+        &self,
+        request: &NotificationRequest,
+    ) -> DesktopResult<NotificationOutcome> {
         let args = build_notify_send_args(request)?;
         if !self.capabilities.supports_notifications {
             return Ok(NotificationOutcome::Unavailable {
@@ -876,9 +875,7 @@ fn write_unit_file_atomic(path: &Path, contents: &str, label: &str) -> DesktopRe
         .mode(0o600)
         .open(&temp_path)
         .map_err(|e| {
-            DesktopError::Scheduler(format!(
-                "failed to create temp systemd {label} unit: {e}"
-            ))
+            DesktopError::Scheduler(format!("failed to create temp systemd {label} unit: {e}"))
         })?;
 
     let write_res = file

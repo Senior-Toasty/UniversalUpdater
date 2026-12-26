@@ -58,10 +58,7 @@ fn slug_and_migration_resolution_are_exact() {
     assert_eq!(resolve_palette_slug("Coastal Edit"), "palette_coastal_edit");
     assert_eq!(resolve_palette_slug("!!!"), "palette_palette");
     assert_eq!(catalog.migration_map().len(), 38);
-    assert_eq!(
-        catalog.migrate_id("palette_crimson_web"),
-        NO_WAY_HOME_ID
-    );
+    assert_eq!(catalog.migrate_id("palette_crimson_web"), NO_WAY_HOME_ID);
     assert_eq!(
         catalog.get("palette_crimson_web").unwrap().id,
         NO_WAY_HOME_ID
@@ -101,7 +98,10 @@ fn no_way_home_variants_and_system_resolution_match_spec() {
     let white = Color::parse_hex("#FFFFFF").unwrap();
     let red = third.background;
     let navy = third.surface;
-    let spider = extras.emblem_fill.unwrap().with_alpha(extras.emblem_fill_alpha);
+    let spider = extras
+        .emblem_fill
+        .unwrap()
+        .with_alpha(extras.emblem_fill_alpha);
     let spider_over_red = spider.composite_over(red);
     let navy_surface = navy.with_alpha(extras.surface_alpha);
     let surface_over_red = navy_surface.composite_over(red);

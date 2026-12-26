@@ -10,7 +10,9 @@ use tokio::io::AsyncWriteExt;
 
 use crate::download::progress::{DownloadId, DownloadStatus};
 use crate::error::{Result, UpdaterError};
-use crate::security::{reject_duplicate_json_keys, sanitize_asset_filename, sanitize_diagnostic_text};
+use crate::security::{
+    reject_duplicate_json_keys, sanitize_asset_filename, sanitize_diagnostic_text,
+};
 
 /// Maximum permitted byte size for persisted `.part.meta` JSON sidecars (256 KiB).
 pub const MAX_METADATA_FILE_BYTES: u64 = 256 * 1024;

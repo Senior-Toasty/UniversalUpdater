@@ -505,7 +505,11 @@ pub(crate) fn sanitize_and_collect_assets(
     url_policy: &UrlPolicy,
     manifest_filenames: &[String],
     provider_label: &str,
-) -> (Vec<ReleaseAsset>, Option<ReleaseAsset>, Option<ReleaseAsset>) {
+) -> (
+    Vec<ReleaseAsset>,
+    Option<ReleaseAsset>,
+    Option<ReleaseAsset>,
+) {
     let mut assets = Vec::with_capacity(raw_assets.len());
     let mut manifest_asset = None;
 

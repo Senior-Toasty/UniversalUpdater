@@ -11,9 +11,9 @@ use chrono::Utc;
 use tokio::runtime::{Builder as RuntimeBuilder, Runtime};
 use tokio::sync::{RwLock, broadcast};
 use universal_updater_core::{
-    AntiReplayState, DownloadConfig, GitHubReleasesConfig, GitHubReleasesProvider,
-    PlatformTarget, ReleaseChannel, SessionId, StorageSpaceChecker, TrustedKeyStore,
-    UpdateOrchestrator, UpdatePolicy, UpdaterError, UrlPolicy, Version,
+    AntiReplayState, DownloadConfig, GitHubReleasesConfig, GitHubReleasesProvider, PlatformTarget,
+    ReleaseChannel, SessionId, StorageSpaceChecker, TrustedKeyStore, UpdateOrchestrator,
+    UpdatePolicy, UpdaterError, UrlPolicy, Version,
 };
 
 use crate::dto::{
@@ -98,7 +98,11 @@ impl EventBuffer {
     }
 
     fn poll(&self, after_sequence: u64, max_events: usize) -> ApplePolledEvents {
-        if self.items.back().is_none_or(|env| env.sequence <= after_sequence) {
+        if self
+            .items
+            .back()
+            .is_none_or(|env| env.sequence <= after_sequence)
+        {
             return ApplePolledEvents {
                 next_sequence: after_sequence,
                 dropped_count: self.dropped_total,

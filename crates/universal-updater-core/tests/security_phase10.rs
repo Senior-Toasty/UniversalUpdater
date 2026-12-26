@@ -4,7 +4,7 @@
 //! - SEC-001: Multi-word Authorization/Proxy-Authorization headers & extra secret prefixes.
 //! - SEC-002: Trailing-dot FQDN & 0.0.0.0/8 SSRF / metadata bypasses (IPv4 & IPv4-mapped IPv6).
 //! - SEC-003: Updater facade downgrade ordering, fallback active_manifest clear,
-//!            anti-replay preservation, concurrency serialization, and symlink rejection.
+//!   anti-replay preservation, concurrency serialization, and symlink rejection.
 //! - SEC-004: UpdateOrchestrator downgrade rejection state/anti-replay hygiene & queue cap.
 //! - SEC-006: ProviderAuth forbidden proxy/hop-by-hop headers & ProviderHttpClient bounds.
 //! - SEC-007: Duplicate JSON key rejection in provider parsers and `.part.meta` discovery cap.
@@ -183,8 +183,16 @@ fn sec002_blocks_trailing_dot_metadata_and_zero_network_ssrf() {
 
     // Allowlist matches normalized trailing-dot hostname consistently.
     let allow = UrlPolicy::strict_https().with_allowed_hosts(["updates.example.com"]);
-    assert!(allow.validate_url("https://updates.example.com./m.json").is_ok());
-    assert!(allow.validate_url("https://evil.example.com./m.json").is_err());
+    assert!(
+        allow
+            .validate_url("https://updates.example.com./m.json")
+            .is_ok()
+    );
+    assert!(
+        allow
+            .validate_url("https://evil.example.com./m.json")
+            .is_err()
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -217,7 +225,10 @@ async fn sec003_updater_downgrade_does_not_mutate_manifest_or_anti_replay() {
         "rejected downgrade must not populate active_manifest"
     );
     assert_eq!(
-        updater.export_anti_replay_state().await.last_verified_sequence,
+        updater
+            .export_anti_replay_state()
+            .await
+            .last_verified_sequence,
         0,
         "rejected downgrade must not advance anti-replay sequence"
     );
@@ -425,7 +436,8 @@ fn sec007_provider_parsers_reject_duplicate_json_keys() {
     let gh_dup = br#"{"tag_name":"v1.0.0","tag_name":"v9.9.9","published_at":"2026-06-01T00:00:00Z","assets":[]}"#;
     assert!(parse_github_release_json(gh_dup, &target, &policy).is_err());
 
-    let gl_dup = br#"[{"tag_name":"v1.0.0","tag_name":"v9.9.9","released_at":"2026-06-01T00:00:00Z"}]"#;
+    let gl_dup =
+        br#"[{"tag_name":"v1.0.0","tag_name":"v9.9.9","released_at":"2026-06-01T00:00:00Z"}]"#;
     assert!(parse_gitlab_releases_json(gl_dup, &target, &policy).is_err());
 
     let gen_dup = br#"{"version":"1.0.0","version":"9.9.9","published_at":"2026-06-01T00:00:00Z","assets":[]}"#;

@@ -3,7 +3,7 @@
 //! Covers confirmed findings:
 //! - SEC-009: `verify_artifact_integrity_before_handoff` rejects filename mismatch.
 //! - SEC-011: Expanded Windows Task Scheduler shell/script blocklist and
-//!            `--app-name=<value>` formatting in `build_notify_send_args`.
+//!   `--app-name=<value>` formatting in `build_notify_send_args`.
 //! - SEC-012: `UserAuthorization` deserialization enforces non-empty summary when confirmed.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use chrono::Utc;
 use universal_updater_core::{
-    Architecture, Platform, PlatformTarget, SessionId, VerifiedUpdateArtifact, Version, sha256_hex,
+    ReleaseChannel, SessionId, VerifiedUpdateArtifact, Version, sha256_hex,
 };
 use universal_updater_desktop::{
     DesktopErrorKind, NotificationRequest, NotificationUrgency, ScheduleConfig, UserAuthorization,
@@ -24,7 +24,8 @@ static COUNTER: AtomicU64 = AtomicU64::new(1);
 
 fn unique_temp_dir(label: &str) -> PathBuf {
     let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-    let dir = std::env::temp_dir().join(format!("uu-desktop-p10-{label}-{}-{n}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("uu-desktop-p10-{label}-{}-{n}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -39,8 +40,9 @@ async fn sec009_handoff_verification_rejects_descriptor_filename_mismatch() {
 
     let artifact = VerifiedUpdateArtifact {
         session_id: SessionId::generate("com.example.desktop", 1),
-        target: PlatformTarget::new(Platform::Linux, Architecture::X86_64),
+        app_id: "com.example.desktop".to_owned(),
         version: Version::parse("2.0.0").unwrap(),
+        channel: ReleaseChannel::Stable,
         filename: "different-name.deb".to_owned(),
         path: actual_path,
         size: payload.len() as u64,
@@ -115,7 +117,7 @@ fn sec012_user_authorization_deserialization_enforces_summary_invariant() {
     .unwrap();
     assert!(ok.confirmed_by_user());
 
-    let denied = serde_json::from_str::<UserAuthorization>(r#"{"confirmed":false,"summary":""}"#)
-        .unwrap();
+    let denied =
+        serde_json::from_str::<UserAuthorization>(r#"{"confirmed":false,"summary":""}"#).unwrap();
     assert!(!denied.confirmed_by_user());
 }

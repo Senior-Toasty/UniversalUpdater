@@ -20,9 +20,7 @@ fn get_instance(
 }
 
 /// Initializes a new updater instance and returns its opaque handle.
-pub fn create_updater(
-    config: AppleUpdaterConfig,
-) -> Result<AppleInstanceHandle, AppleBridgeError> {
+pub fn create_updater(config: AppleUpdaterConfig) -> Result<AppleInstanceHandle, AppleBridgeError> {
     let instance =
         AppleUpdaterInstance::new(config).map_err(|e| AppleBridgeError::from_updater_error(&e))?;
     Ok(global_registry().insert(instance))

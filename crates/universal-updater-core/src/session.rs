@@ -284,8 +284,7 @@ fn sanitize_session_id(session_id: &SessionId) -> Result<String> {
     Ok(raw.to_owned())
 }
 
-static SESSION_TMP_COUNTER: std::sync::atomic::AtomicU64 =
-    std::sync::atomic::AtomicU64::new(1);
+static SESSION_TMP_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 async fn set_private_session_mode(path: &Path) {
     #[cfg(unix)]
@@ -310,11 +309,9 @@ async fn ensure_private_session_dir(dir: &Path) -> Result<()> {
             }
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            tokio::fs::create_dir_all(dir)
-                .await
-                .map_err(|io_e| {
-                    UpdaterError::Persistence(format!("failed to create session dir: {io_e}"))
-                })?;
+            tokio::fs::create_dir_all(dir).await.map_err(|io_e| {
+                UpdaterError::Persistence(format!("failed to create session dir: {io_e}"))
+            })?;
         }
         Err(e) => {
             return Err(UpdaterError::Persistence(format!(
@@ -439,8 +436,9 @@ impl SessionStore for FileSessionStore {
         let raw = tokio::fs::read(&path)
             .await
             .map_err(|e| UpdaterError::Persistence(format!("failed to read session file: {e}")))?;
-        reject_duplicate_json_keys(&raw)
-            .map_err(|_| UpdaterError::Persistence("corrupt session JSON: duplicate keys".to_owned()))?;
+        reject_duplicate_json_keys(&raw).map_err(|_| {
+            UpdaterError::Persistence("corrupt session JSON: duplicate keys".to_owned())
+        })?;
         let session: PersistedUpdateSession = serde_json::from_slice(&raw)
             .map_err(|e| UpdaterError::Persistence(format!("corrupt session JSON: {e}")))?;
         Ok(Some(session))

@@ -24,7 +24,10 @@ use crate::security::{
 };
 
 /// Resolves standard macOS app-private paths aligned with Phase 6 `AppleStorage.swift`.
-pub fn resolve_macos_paths_from_home(app_id: &str, home: &str) -> DesktopResult<DesktopStoragePaths> {
+pub fn resolve_macos_paths_from_home(
+    app_id: &str,
+    home: &str,
+) -> DesktopResult<DesktopStoragePaths> {
     let safe_app = sanitize_app_id(app_id)?;
     let trimmed = home.trim();
     if trimmed.is_empty() || !trimmed.starts_with('/') || trimmed.contains("..") {
@@ -70,8 +73,9 @@ pub struct MacosCompatibilityAdapter {
 impl MacosCompatibilityAdapter {
     /// Constructs a macOS compatibility adapter from `$HOME`.
     pub fn from_env(app_id: &str) -> DesktopResult<Self> {
-        let home = std::env::var("HOME")
-            .map_err(|_| DesktopError::Validation("HOME environment variable is not set".to_owned()))?;
+        let home = std::env::var("HOME").map_err(|_| {
+            DesktopError::Validation("HOME environment variable is not set".to_owned())
+        })?;
         let safe_app = sanitize_app_id(app_id)?;
         let paths = resolve_macos_paths_from_home(&safe_app, &home)?;
         let arch = match std::env::consts::ARCH {
@@ -153,11 +157,7 @@ impl DesktopPlatformAdapter for MacosCompatibilityAdapter {
         Ok(())
     }
 
-    fn create_secure_temp_file(
-        &self,
-        prefix: &str,
-        suffix: &str,
-    ) -> DesktopResult<SecureTempFile> {
+    fn create_secure_temp_file(&self, prefix: &str, suffix: &str) -> DesktopResult<SecureTempFile> {
         create_private_temp_file(&self.paths.temp_dir, prefix, suffix)
     }
 
@@ -169,7 +169,10 @@ impl DesktopPlatformAdapter for MacosCompatibilityAdapter {
         verify_artifact_integrity_before_handoff(artifact, allowed_root).await
     }
 
-    fn schedule_background_check(&self, _config: &ScheduleConfig) -> DesktopResult<ScheduleOutcome> {
+    fn schedule_background_check(
+        &self,
+        _config: &ScheduleConfig,
+    ) -> DesktopResult<ScheduleOutcome> {
         Ok(ScheduleOutcome::Unsupported {
             reason: "macOS background scheduling (launchd/BGAppRefresh) is owned by the Phase 6 host app, not universal-updater-desktop".to_owned(),
         })
@@ -177,11 +180,15 @@ impl DesktopPlatformAdapter for MacosCompatibilityAdapter {
 
     fn remove_background_check(&self, _task_name: &str) -> DesktopResult<ScheduleOutcome> {
         Ok(ScheduleOutcome::Unsupported {
-            reason: "macOS background scheduling removal is owned by the Phase 6 host app".to_owned(),
+            reason: "macOS background scheduling removal is owned by the Phase 6 host app"
+                .to_owned(),
         })
     }
 
-    fn send_notification(&self, _request: &NotificationRequest) -> DesktopResult<NotificationOutcome> {
+    fn send_notification(
+        &self,
+        _request: &NotificationRequest,
+    ) -> DesktopResult<NotificationOutcome> {
         Ok(NotificationOutcome::Unavailable {
             reason: "macOS notifications require UNUserNotificationCenter in the signed Phase 6 Swift host app".to_owned(),
         })

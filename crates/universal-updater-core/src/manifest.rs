@@ -77,7 +77,8 @@ impl ManifestPayload {
     /// and option presence tags so serialization is unambiguous across languages.
     #[must_use]
     pub fn canonical_signing_bytes(&self) -> Vec<u8> {
-        let initial_cap = 512usize.saturating_add(self.release_notes.as_ref().map_or(0, String::len));
+        let initial_cap =
+            512usize.saturating_add(self.release_notes.as_ref().map_or(0, String::len));
         let mut buf = Vec::with_capacity(initial_cap);
         buf.extend_from_slice(SIGNING_DOMAIN_SEPARATOR);
         put_u32(&mut buf, self.schema_version);
@@ -332,9 +333,9 @@ pub fn verify_manifest(
     let skew = chrono::Duration::from_std(expectation.policy.max_clock_skew).map_err(|_| {
         UpdaterError::InvalidConfig("max_clock_skew exceeds supported range".to_owned())
     })?;
-    let max_published_at = now
-        .checked_add_signed(skew)
-        .ok_or_else(|| UpdaterError::InvalidConfig("max_clock_skew overflows UTC range".to_owned()))?;
+    let max_published_at = now.checked_add_signed(skew).ok_or_else(|| {
+        UpdaterError::InvalidConfig("max_clock_skew overflows UTC range".to_owned())
+    })?;
     if payload.published_at > max_published_at {
         return Err(UpdaterError::ManifestNotYetValid {
             published_at: payload.published_at.to_rfc3339(),

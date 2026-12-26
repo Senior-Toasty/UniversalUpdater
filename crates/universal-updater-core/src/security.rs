@@ -148,8 +148,7 @@ impl UrlPolicy {
         let host_lower = host.to_ascii_lowercase();
         let host_normalized = host_lower.trim_end_matches('.');
 
-        if self.block_metadata_endpoints
-            && is_blocked_metadata_or_unspecified_host(host_normalized)
+        if self.block_metadata_endpoints && is_blocked_metadata_or_unspecified_host(host_normalized)
         {
             return Err(UpdaterError::InvalidUrl(
                 "URL host is a forbidden metadata or unspecified endpoint".to_owned(),
@@ -157,9 +156,9 @@ impl UrlPolicy {
         }
 
         if let Some(ref allowlist) = self.allowed_hosts
-            && !allowlist
-                .iter()
-                .any(|allowed| allowed.to_ascii_lowercase().trim_end_matches('.') == host_normalized)
+            && !allowlist.iter().any(|allowed| {
+                allowed.to_ascii_lowercase().trim_end_matches('.') == host_normalized
+            })
         {
             return Err(UpdaterError::InvalidUrl(format!(
                 "URL host '{}' is not in the configured allowlist",
@@ -355,7 +354,10 @@ fn redact_credential_substrings(input: &str) -> String {
         // or "Bearer <token>"), redact the credential token following the auth scheme as well.
         if matches!(prefix, "authorization:" | "proxy-authorization:") && val_end > val_start {
             let scheme = &lower[val_start..val_end];
-            if matches!(scheme, "bearer" | "basic" | "token" | "digest" | "negotiate") {
+            if matches!(
+                scheme,
+                "bearer" | "basic" | "token" | "digest" | "negotiate"
+            ) {
                 let mut cred_start = val_end;
                 while cred_start < out.len() && out.as_bytes()[cred_start].is_ascii_whitespace() {
                     cred_start += 1;
@@ -724,10 +726,9 @@ impl TrustedKeyStore {
                 "revoked signing key '{safe_id}'"
             )));
         }
-        let key = self
-            .keys
-            .get(key_id)
-            .ok_or_else(|| UpdaterError::UntrustedKey(format!("unknown signing key '{safe_id}'")))?;
+        let key = self.keys.get(key_id).ok_or_else(|| {
+            UpdaterError::UntrustedKey(format!("unknown signing key '{safe_id}'"))
+        })?;
         if self.revoked_key_bytes.contains(&key.to_bytes()) {
             return Err(UpdaterError::UntrustedKey(format!(
                 "revoked signing key material for '{safe_id}'"

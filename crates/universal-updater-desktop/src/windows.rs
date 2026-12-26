@@ -354,8 +354,11 @@ impl WindowsDesktopAdapter {
         );
         let local_app_data = std::env::var("LOCALAPPDATA").ok();
         let app_data = std::env::var("APPDATA").ok();
-        let paths =
-            resolve_windows_paths_from_env(&safe_app, local_app_data.as_deref(), app_data.as_deref())?;
+        let paths = resolve_windows_paths_from_env(
+            &safe_app,
+            local_app_data.as_deref(),
+            app_data.as_deref(),
+        )?;
 
         Ok(Self::with_parts(safe_app, arch, paths))
     }
@@ -363,11 +366,7 @@ impl WindowsDesktopAdapter {
     /// Constructs a [`WindowsDesktopAdapter`] with explicit architecture and paths
     /// (useful for deterministic cross-platform tests).
     #[must_use]
-    pub fn with_parts(
-        app_id: String,
-        arch: Architecture,
-        paths: DesktopStoragePaths,
-    ) -> Self {
+    pub fn with_parts(app_id: String, arch: Architecture, paths: DesktopStoragePaths) -> Self {
         let info = DesktopPlatformInfo {
             os: DesktopOs::Windows,
             target: PlatformTarget::new(Platform::Windows, arch),
@@ -436,11 +435,7 @@ impl DesktopPlatformAdapter for WindowsDesktopAdapter {
         Ok(())
     }
 
-    fn create_secure_temp_file(
-        &self,
-        prefix: &str,
-        suffix: &str,
-    ) -> DesktopResult<SecureTempFile> {
+    fn create_secure_temp_file(&self, prefix: &str, suffix: &str) -> DesktopResult<SecureTempFile> {
         create_private_temp_file(&self.paths.temp_dir, prefix, suffix)
     }
 
@@ -538,7 +533,10 @@ impl DesktopPlatformAdapter for WindowsDesktopAdapter {
         }
     }
 
-    fn send_notification(&self, request: &NotificationRequest) -> DesktopResult<NotificationOutcome> {
+    fn send_notification(
+        &self,
+        request: &NotificationRequest,
+    ) -> DesktopResult<NotificationOutcome> {
         let toast_xml = build_windows_toast_xml(request)?;
 
         #[cfg(target_os = "windows")]

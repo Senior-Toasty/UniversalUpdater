@@ -8,8 +8,6 @@ use universal_updater_core::{ReleaseChannel, sanitize_diagnostic_text};
 use crate::api;
 use crate::dto::{AppleBridgeError, AppleEnvelope, AppleUpdaterConfig};
 
-uniffi::setup_scaffolding!();
-
 /// Initializes a new updater instance from a validated JSON configuration payload.
 #[uniffi::export]
 pub fn uu_create_updater_json(config_json: String) -> String {
@@ -28,7 +26,9 @@ pub fn uu_dispose_updater_json(handle: i64) -> String {
 /// Updates free storage bytes reported by Apple Foundation APIs.
 #[uniffi::export]
 pub fn uu_update_available_storage_json(handle: i64, available_bytes: u64) -> String {
-    AppleEnvelope::from_result(api::update_available_storage(handle, available_bytes).map(|()| true))
+    AppleEnvelope::from_result(
+        api::update_available_storage(handle, available_bytes).map(|()| true),
+    )
 }
 
 /// Updates the offline hint from `NWPathMonitor`.
@@ -101,11 +101,7 @@ pub fn uu_mark_installation_completed_json(handle: i64, session_id: String) -> S
 
 /// Marks OS-authorized installation as failed or user-cancelled.
 #[uniffi::export]
-pub fn uu_mark_installation_failed_json(
-    handle: i64,
-    session_id: String,
-    reason: String,
-) -> String {
+pub fn uu_mark_installation_failed_json(handle: i64, session_id: String, reason: String) -> String {
     AppleEnvelope::from_result(
         api::mark_installation_failed(handle, session_id, reason).map(|()| true),
     )
@@ -150,5 +146,9 @@ pub fn uu_export_anti_replay_state_json(handle: i64) -> String {
 /// Polls ordered event envelopes strictly newer than `after_sequence`.
 #[uniffi::export]
 pub fn uu_poll_events_json(handle: i64, after_sequence: u64, max_events: u32) -> String {
-    AppleEnvelope::from_result(api::poll_events(handle, after_sequence, max_events as usize))
+    AppleEnvelope::from_result(api::poll_events(
+        handle,
+        after_sequence,
+        max_events as usize,
+    ))
 }

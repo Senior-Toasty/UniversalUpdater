@@ -180,12 +180,17 @@ fn credential_redaction_and_invalid_urls_rejected() {
         .validate()
         .is_err()
     );
-    assert!(ProviderAuth::BearerToken("bad\r\ninjected".to_owned()).validate().is_err());
+    assert!(
+        ProviderAuth::BearerToken("bad\r\ninjected".to_owned())
+            .validate()
+            .is_err()
+    );
 
     // Strict HTTPS enforcement by default across all new providers.
     assert!(
         GitLabReleasesProvider::new(
-            GitLabReleasesConfig::new("group/app").with_api_base_url("http://insecure.example/api/v4")
+            GitLabReleasesConfig::new("group/app")
+                .with_api_base_url("http://insecure.example/api/v4")
         )
         .is_err()
     );
@@ -495,7 +500,14 @@ async fn self_hosted_signed_manifest_tamper_signature_and_cross_provider_consist
         Some("0".repeat(64)),
     );
     *manifest_holder.lock().unwrap() = bad_hash_manifest;
-    assert!(orchestrator.check_for_updates().await.unwrap().eligibility.is_available());
+    assert!(
+        orchestrator
+            .check_for_updates()
+            .await
+            .unwrap()
+            .eligibility
+            .is_available()
+    );
     let dl_err = orchestrator.start_update().await.unwrap_err();
     assert_eq!(dl_err.kind(), ErrorKind::Integrity);
 
@@ -514,7 +526,7 @@ async fn self_hosted_signed_manifest_tamper_signature_and_cross_provider_consist
     )
     .unwrap();
     let base = Url::parse("https://example.com/releases.json").unwrap();
-    let gen = parse_generic_feed_json(
+    let generic = parse_generic_feed_json(
         br#"{"releases":[{"version":"2.3.0","published_at":"2026-06-01T00:00:00Z","assets":[{"name":"app-linux-x86_64.AppImage","url":"a.AppImage","size":10}]}]}"#,
         &base,
         &target,
@@ -522,7 +534,7 @@ async fn self_hosted_signed_manifest_tamper_signature_and_cross_provider_consist
     )
     .unwrap();
     assert_eq!(gh.version, gl[0].version);
-    assert_eq!(gh.version, gen[0].version);
+    assert_eq!(gh.version, generic[0].version);
 
     task.abort();
     let _ = std::fs::remove_dir_all(&dir);

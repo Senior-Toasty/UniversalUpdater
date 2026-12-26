@@ -75,36 +75,40 @@ fn base_config(
     }
 }
 
-fn signed_manifest_json(
-    sk: &SigningKey,
-    version: &str,
+struct TestManifestSpec<'a> {
+    sk: &'a SigningKey,
+    version: &'a str,
     seq: u64,
     platform: Platform,
     architecture: Architecture,
-    filename: &str,
-    url: &str,
-    bytes: &[u8],
+    filename: &'a str,
+    url: &'a str,
+    bytes: &'a [u8],
     sha256_override: Option<String>,
-) -> Vec<u8> {
+}
+
+fn signed_manifest_json(spec: TestManifestSpec<'_>) -> Vec<u8> {
     let payload = ManifestPayload {
         schema_version: MANIFEST_SCHEMA_VERSION,
         app_id: "com.example.appleapp".to_owned(),
-        version: Version::parse(version).unwrap(),
+        version: Version::parse(spec.version).unwrap(),
         channel: ReleaseChannel::Stable,
         min_supported_version: None,
-        sequence: seq,
-        platform,
-        architecture,
-        asset_filename: filename.to_owned(),
-        asset_url: url.to_owned(),
-        asset_size: bytes.len() as u64,
-        sha256: sha256_override.unwrap_or_else(|| sha256_hex(bytes)),
+        sequence: spec.seq,
+        platform: spec.platform,
+        architecture: spec.architecture,
+        asset_filename: spec.filename.to_owned(),
+        asset_url: spec.url.to_owned(),
+        asset_size: spec.bytes.len() as u64,
+        sha256: spec
+            .sha256_override
+            .unwrap_or_else(|| sha256_hex(spec.bytes)),
         published_at: Utc::now() - ChronoDuration::minutes(2),
         expires_at: Utc::now() + ChronoDuration::hours(2),
         key_id: "apple-prod-1".to_owned(),
-        release_notes: Some(format!("Apple release {version}")),
+        release_notes: Some(format!("Apple release {}", spec.version)),
     };
-    serde_json::to_vec(&SignedManifest::sign(payload, sk)).unwrap()
+    serde_json::to_vec(&SignedManifest::sign(payload, spec.sk)).unwrap()
 }
 
 async fn spawn_asset_server(
@@ -152,9 +156,8 @@ fn isolated_registry_lifecycle_and_invalid_handle_envelope() {
 
     let registry = AppleBridgeRegistry::new();
     assert_eq!(registry.active_count(), 0);
-    let inst =
-        AppleUpdaterInstance::new(base_config(&dir, key.clone(), Platform::Macos, "arm64"))
-            .unwrap();
+    let inst = AppleUpdaterInstance::new(base_config(&dir, key.clone(), Platform::Macos, "arm64"))
+        .unwrap();
     let handle = registry.insert(inst);
     assert_eq!(registry.active_count(), 1);
     assert_eq!(registry.get(handle).unwrap().current_state(), "idle");
@@ -162,8 +165,13 @@ fn isolated_registry_lifecycle_and_invalid_handle_envelope() {
     assert_eq!(registry.active_count(), 0);
     assert!(!registry.remove(handle));
 
-    let h = api::create_updater(base_config(&dir, key, Platform::Other("ipados".to_owned()), "arm64e"))
-        .unwrap();
+    let h = api::create_updater(base_config(
+        &dir,
+        key,
+        Platform::Other("ipados".to_owned()),
+        "arm64e",
+    ))
+    .unwrap();
     assert!(api::active_instance_count() >= 1);
     api::set_channel(h, ReleaseChannel::Prerelease).unwrap();
     api::set_offline(h, true).unwrap();
@@ -199,62 +207,62 @@ fn rejects_invalid_config_and_enforces_manifest_security_on_ios_and_ipados() {
 
     let h = api::create_updater(ipados_cfg).unwrap();
     let body = b"ios-metadata-placeholder".to_vec();
-    let valid = signed_manifest_json(
-        &sk,
-        "2.0.0",
-        5,
-        Platform::Ios,
-        Architecture::Arm64,
-        "app-ios-arm64.ipa",
-        "https://apps.apple.com/app/id000000",
-        &body,
-        None,
-    );
+    let valid = signed_manifest_json(TestManifestSpec {
+        sk: &sk,
+        version: "2.0.0",
+        seq: 5,
+        platform: Platform::Ios,
+        architecture: Architecture::Arm64,
+        filename: "app-ios-arm64.ipa",
+        url: "https://apps.apple.com/app/id000000",
+        bytes: &body,
+        sha256_override: None,
+    });
     let check = api::check_with_manifest(h, valid).unwrap();
     assert!(check.update_available);
     assert_eq!(check.available_update.unwrap().version, "2.0.0");
 
     // Replay with lower sequence rejected.
-    let replay = signed_manifest_json(
-        &sk,
-        "2.1.0",
-        4,
-        Platform::Ios,
-        Architecture::Arm64,
-        "app-ios-arm64.ipa",
-        "https://apps.apple.com/app/id000000",
-        &body,
-        None,
-    );
+    let replay = signed_manifest_json(TestManifestSpec {
+        sk: &sk,
+        version: "2.1.0",
+        seq: 4,
+        platform: Platform::Ios,
+        architecture: Architecture::Arm64,
+        filename: "app-ios-arm64.ipa",
+        url: "https://apps.apple.com/app/id000000",
+        bytes: &body,
+        sha256_override: None,
+    });
     assert!(api::check_with_manifest(h, replay).is_err());
 
     // Downgrade rejected.
-    let downgrade = signed_manifest_json(
-        &sk,
-        "0.9.0",
-        9,
-        Platform::Ios,
-        Architecture::Arm64,
-        "app-ios-arm64.ipa",
-        "https://apps.apple.com/app/id000000",
-        &body,
-        None,
-    );
+    let downgrade = signed_manifest_json(TestManifestSpec {
+        sk: &sk,
+        version: "0.9.0",
+        seq: 9,
+        platform: Platform::Ios,
+        architecture: Architecture::Arm64,
+        filename: "app-ios-arm64.ipa",
+        url: "https://apps.apple.com/app/id000000",
+        bytes: &body,
+        sha256_override: None,
+    });
     assert!(api::check_with_manifest(h, downgrade).is_err());
 
     // Wrong signing key rejected.
     let rogue_sk = SigningKey::from_bytes(&[88u8; 32]);
-    let rogue = signed_manifest_json(
-        &rogue_sk,
-        "3.0.0",
-        10,
-        Platform::Ios,
-        Architecture::Arm64,
-        "app-ios-arm64.ipa",
-        "https://apps.apple.com/app/id000000",
-        &body,
-        None,
-    );
+    let rogue = signed_manifest_json(TestManifestSpec {
+        sk: &rogue_sk,
+        version: "3.0.0",
+        seq: 10,
+        platform: Platform::Ios,
+        architecture: Architecture::Arm64,
+        filename: "app-ios-arm64.ipa",
+        url: "https://apps.apple.com/app/id000000",
+        bytes: &body,
+        sha256_override: None,
+    });
     assert!(api::check_with_manifest(h, rogue).is_err());
 
     assert!(api::dispose_updater(h));
@@ -273,18 +281,22 @@ fn macos_end_to_end_download_verify_handoff_tamper_and_cancel() {
     cfg.allow_loopback_http_for_tests = true;
     let h = api::create_updater(cfg).unwrap();
 
-    let manifest = signed_manifest_json(
-        &sk,
-        "2.0.0",
-        1,
-        Platform::Macos,
-        Architecture::Arm64,
-        "app-macos-arm64.dmg",
-        &url,
-        &payload,
-        None,
+    let manifest = signed_manifest_json(TestManifestSpec {
+        sk: &sk,
+        version: "2.0.0",
+        seq: 1,
+        platform: Platform::Macos,
+        architecture: Architecture::Arm64,
+        filename: "app-macos-arm64.dmg",
+        url: &url,
+        bytes: &payload,
+        sha256_override: None,
+    });
+    assert!(
+        api::check_with_manifest(h, manifest)
+            .unwrap()
+            .update_available
     );
-    assert!(api::check_with_manifest(h, manifest).unwrap().update_available);
 
     let artifact = api::start_download(h).unwrap();
     assert_eq!(artifact.version, "2.0.0");
@@ -306,18 +318,22 @@ fn macos_end_to_end_download_verify_handoff_tamper_and_cancel() {
     let mut bad_cfg = base_config(&bad_dir, key.clone(), Platform::Macos, "arm64");
     bad_cfg.allow_loopback_http_for_tests = true;
     let bh = api::create_updater(bad_cfg).unwrap();
-    let bad_manifest = signed_manifest_json(
-        &sk,
-        "2.1.0",
-        2,
-        Platform::Macos,
-        Architecture::Arm64,
-        "app-macos-arm64.dmg",
-        &url,
-        &payload,
-        Some("0".repeat(64)),
+    let bad_manifest = signed_manifest_json(TestManifestSpec {
+        sk: &sk,
+        version: "2.1.0",
+        seq: 2,
+        platform: Platform::Macos,
+        architecture: Architecture::Arm64,
+        filename: "app-macos-arm64.dmg",
+        url: &url,
+        bytes: &payload,
+        sha256_override: Some("0".repeat(64)),
+    });
+    assert!(
+        api::check_with_manifest(bh, bad_manifest)
+            .unwrap()
+            .update_available
     );
-    assert!(api::check_with_manifest(bh, bad_manifest).unwrap().update_available);
     let err = api::start_download(bh).unwrap_err();
     assert_eq!(err.kind, "integrity");
     assert!(api::get_verified_artifact(bh).unwrap().is_none());
@@ -329,18 +345,22 @@ fn macos_end_to_end_download_verify_handoff_tamper_and_cancel() {
     let mut cancel_cfg = base_config(&cancel_dir, key, Platform::Macos, "arm64");
     cancel_cfg.allow_loopback_http_for_tests = true;
     let ch = api::create_updater(cancel_cfg).unwrap();
-    let cancel_manifest = signed_manifest_json(
-        &sk,
-        "2.2.0",
-        3,
-        Platform::Macos,
-        Architecture::Arm64,
-        "app-macos-arm64.dmg",
-        &slow_url,
-        &slow_payload,
-        None,
+    let cancel_manifest = signed_manifest_json(TestManifestSpec {
+        sk: &sk,
+        version: "2.2.0",
+        seq: 3,
+        platform: Platform::Macos,
+        architecture: Architecture::Arm64,
+        filename: "app-macos-arm64.dmg",
+        url: &slow_url,
+        bytes: &slow_payload,
+        sha256_override: None,
+    });
+    assert!(
+        api::check_with_manifest(ch, cancel_manifest)
+            .unwrap()
+            .update_available
     );
-    assert!(api::check_with_manifest(ch, cancel_manifest).unwrap().update_available);
 
     let dl_thread = std::thread::spawn(move || api::start_download(ch));
     std::thread::sleep(Duration::from_millis(80));

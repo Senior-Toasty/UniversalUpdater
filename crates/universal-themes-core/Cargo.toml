@@ -6,7 +6,6 @@ edition = "2024"
 rust-version = "1.85"
 license = "Apache-2.0"
 repository = "https://github.com/Senior-Toasty/UniversalUpdater"
-homepage = "https://github.com/Senior-Toasty/UniversalUpdater"
 documentation = "https://docs.rs/universal-themes-core"
 readme = "README.md"
 keywords = ["theme", "palette", "color", "wcag", "design-tokens"]

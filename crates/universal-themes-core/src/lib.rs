@@ -77,10 +77,12 @@ impl Color {
     /// Parses `#RRGGBB` (opaque alpha `0xFF`) or `#AARRGGBB`.
     pub fn parse_hex(input: &str) -> Result<Self> {
         let trimmed = input.trim();
-        let hex = trimmed.strip_prefix('#').ok_or_else(|| ThemeError::InvalidColor {
-            value: trimmed.to_owned(),
-            reason: "must start with '#'",
-        })?;
+        let hex = trimmed
+            .strip_prefix('#')
+            .ok_or_else(|| ThemeError::InvalidColor {
+                value: trimmed.to_owned(),
+                reason: "must start with '#'",
+            })?;
         if !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err(ThemeError::InvalidColor {
                 value: trimmed.to_owned(),
@@ -669,7 +671,9 @@ impl ThemeCatalog {
     #[must_use]
     pub fn get(&self, id: &str) -> Option<&ThemeDefinition> {
         let canonical = self.migrate_id(id);
-        self.by_id.get(canonical).and_then(|&idx| self.themes.get(idx))
+        self.by_id
+            .get(canonical)
+            .and_then(|&idx| self.themes.get(idx))
     }
 
     /// Resolves a theme by ID (with migration), applying No Way Home variant rules

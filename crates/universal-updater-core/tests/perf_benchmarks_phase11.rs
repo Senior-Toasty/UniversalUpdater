@@ -206,9 +206,9 @@ fn bench_diagnostic_redaction() {
     );
 }
 
-#[test]
+#[tokio::test]
 #[ignore = "run explicitly with --release -- --ignored --nocapture"]
-fn bench_streaming_file_sha256_16mib() {
+async fn bench_streaming_file_sha256_16mib() {
     let size_bytes: usize = 16 * 1024 * 1024;
     let path = std::env::temp_dir().join(format!("uu-phase11-sha256-{}.bin", std::process::id()));
     let chunk = vec![0xA5u8; 64 * 1024];
@@ -223,7 +223,7 @@ fn bench_streaming_file_sha256_16mib() {
     }
 
     let start = Instant::now();
-    let digest = compute_file_sha256(&path).unwrap();
+    let digest = compute_file_sha256(&path).await.unwrap();
     let elapsed = start.elapsed();
     let _ = std::fs::remove_file(&path);
     assert_eq!(digest.len(), 64);

@@ -137,7 +137,11 @@ pub(crate) fn is_unexpected_html_response(headers: &HeaderMap) -> bool {
 pub(crate) fn looks_like_html_body(chunk: &[u8]) -> bool {
     let mut prefix = [0u8; 16];
     let mut len = 0usize;
-    for &b in chunk.iter().skip_while(|b| b.is_ascii_whitespace()).take(16) {
+    for &b in chunk
+        .iter()
+        .skip_while(|b| b.is_ascii_whitespace())
+        .take(16)
+    {
         prefix[len] = b.to_ascii_lowercase();
         len += 1;
     }

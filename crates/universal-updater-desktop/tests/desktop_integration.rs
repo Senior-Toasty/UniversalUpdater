@@ -25,19 +25,18 @@ use universal_updater_core::{
     SignedManifest, UpdateState, VerifiedUpdateArtifact, Version, encode_hex, sha256_hex,
 };
 use universal_updater_desktop::{
-    DesktopCapabilities, DesktopErrorKind, DesktopOs, DesktopPlatformAdapter,
-    DesktopPlatformInfo, DesktopStoragePaths, DesktopTrustedKey, DesktopUpdater,
-    DesktopUpdaterConfig, HandoffMode, HandoffOutcome, HandoffRequest, LinuxDesktopAdapter,
-    LinuxPackageManagerKind, MacosCompatibilityAdapter, NotificationOutcome, NotificationRequest,
-    NotificationUrgency, ScheduleConfig, ScheduleOutcome, UserAuthorization,
-    WindowsDesktopAdapter, build_explorer_select_args, build_notify_send_args,
-    build_schtasks_create_args, build_schtasks_delete_args, build_systemd_service_unit,
-    build_systemd_timer_unit, build_task_scheduler_xml, build_windows_toast_xml,
-    detect_linux_architecture, detect_linux_desktop_env_from_env,
-    detect_windows_architecture_from_env, package_manager_adapter, parse_os_release,
-    resolve_macos_paths_from_home, resolve_windows_paths_from_env, resolve_xdg_paths_from_env,
-    sanitize_app_id, sanitize_unit_name, systemd_quote_exec, validate_contained_regular_file,
-    xml_escape,
+    DesktopCapabilities, DesktopErrorKind, DesktopOs, DesktopPlatformAdapter, DesktopPlatformInfo,
+    DesktopStoragePaths, DesktopTrustedKey, DesktopUpdater, DesktopUpdaterConfig, HandoffMode,
+    HandoffOutcome, HandoffRequest, LinuxDesktopAdapter, LinuxPackageManagerKind,
+    MacosCompatibilityAdapter, NotificationOutcome, NotificationRequest, NotificationUrgency,
+    ScheduleConfig, ScheduleOutcome, UserAuthorization, WindowsDesktopAdapter,
+    build_explorer_select_args, build_notify_send_args, build_schtasks_create_args,
+    build_schtasks_delete_args, build_systemd_service_unit, build_systemd_timer_unit,
+    build_task_scheduler_xml, build_windows_toast_xml, detect_linux_architecture,
+    detect_linux_desktop_env_from_env, detect_windows_architecture_from_env,
+    package_manager_adapter, parse_os_release, resolve_macos_paths_from_home,
+    resolve_windows_paths_from_env, resolve_xdg_paths_from_env, sanitize_app_id,
+    sanitize_unit_name, systemd_quote_exec, validate_contained_regular_file, xml_escape,
 };
 
 static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -79,36 +78,38 @@ fn make_config(key: DesktopTrustedKey, allow_http: bool) -> DesktopUpdaterConfig
     }
 }
 
-fn signed_manifest_json(
-    sk: &SigningKey,
-    version: &str,
+struct TestManifestSpec<'a> {
+    sk: &'a SigningKey,
+    version: &'a str,
     seq: u64,
     platform: Platform,
     architecture: Architecture,
-    filename: &str,
-    url: &str,
-    bytes: &[u8],
+    filename: &'a str,
+    url: &'a str,
+    bytes: &'a [u8],
     sha_override: Option<String>,
-) -> Vec<u8> {
+}
+
+fn signed_manifest_json(spec: TestManifestSpec<'_>) -> Vec<u8> {
     let payload = ManifestPayload {
         schema_version: MANIFEST_SCHEMA_VERSION,
         app_id: "com.example.desktop".to_owned(),
-        version: Version::parse(version).unwrap(),
+        version: Version::parse(spec.version).unwrap(),
         channel: ReleaseChannel::Stable,
         min_supported_version: None,
-        sequence: seq,
-        platform,
-        architecture,
-        asset_filename: filename.to_owned(),
-        asset_url: url.to_owned(),
-        asset_size: bytes.len() as u64,
-        sha256: sha_override.unwrap_or_else(|| sha256_hex(bytes)),
+        sequence: spec.seq,
+        platform: spec.platform,
+        architecture: spec.architecture,
+        asset_filename: spec.filename.to_owned(),
+        asset_url: spec.url.to_owned(),
+        asset_size: spec.bytes.len() as u64,
+        sha256: spec.sha_override.unwrap_or_else(|| sha256_hex(spec.bytes)),
         published_at: Utc::now() - ChronoDuration::minutes(2),
         expires_at: Utc::now() + ChronoDuration::hours(2),
         key_id: "desktop-prod-1".to_owned(),
-        release_notes: Some(format!("Desktop release {version}")),
+        release_notes: Some(format!("Desktop release {}", spec.version)),
     };
-    serde_json::to_vec(&SignedManifest::sign(payload, sk)).unwrap()
+    serde_json::to_vec(&SignedManifest::sign(payload, spec.sk)).unwrap()
 }
 
 fn linux_test_adapter(root: &Path, arch: Architecture) -> Arc<LinuxDesktopAdapter> {
@@ -223,12 +224,8 @@ PRETTY_NAME="Ubuntu 24.04 LTS"
     assert_eq!(distro.id_like, vec!["debian"]);
     assert_eq!(distro.version_id.as_deref(), Some("24.04"));
 
-    let (de, ds) = detect_linux_desktop_env_from_env(
-        Some("GNOME"),
-        None,
-        Some("wayland-0"),
-        Some(":0"),
-    );
+    let (de, ds) =
+        detect_linux_desktop_env_from_env(Some("GNOME"), None, Some("wayland-0"), Some(":0"));
     assert_eq!(de.as_deref(), Some("GNOME"));
     assert_eq!(ds, "wayland");
 
@@ -245,7 +242,10 @@ fn path_resolution_and_sanitization_reject_traversal() {
     assert!(sanitize_app_id("foo/bar").is_err());
     assert!(sanitize_app_id("CON").is_err());
     assert!(sanitize_app_id("com.example.app.").is_err());
-    assert_eq!(sanitize_app_id("com.example.app").unwrap(), "com.example.app");
+    assert_eq!(
+        sanitize_app_id("com.example.app").unwrap(),
+        "com.example.app"
+    );
     assert!(sanitize_unit_name("bad;name").is_err());
 
     let win = resolve_windows_paths_from_env(
@@ -254,10 +254,20 @@ fn path_resolution_and_sanitization_reject_traversal() {
         Some(r"C:\Users\Alice\AppData\Roaming"),
     )
     .unwrap();
-    assert!(win.downloads_dir.to_string_lossy().contains("UniversalUpdater"));
+    assert!(
+        win.downloads_dir
+            .to_string_lossy()
+            .contains("UniversalUpdater")
+    );
     assert!(win.config_dir.to_string_lossy().contains("Roaming"));
-    assert!(resolve_windows_paths_from_env("com.example.desktop", Some(r"\\server\share"), None).is_err());
-    assert!(resolve_windows_paths_from_env("com.example.desktop", Some(r"relative\path"), None).is_err());
+    assert!(
+        resolve_windows_paths_from_env("com.example.desktop", Some(r"\\server\share"), None)
+            .is_err()
+    );
+    assert!(
+        resolve_windows_paths_from_env("com.example.desktop", Some(r"relative\path"), None)
+            .is_err()
+    );
 
     // Relative XDG overrides must be ignored per XDG Base Directory spec.
     let xdg = resolve_xdg_paths_from_env(
@@ -286,7 +296,9 @@ fn path_resolution_and_sanitization_reject_traversal() {
     let mac = resolve_macos_paths_from_home("com.example.desktop", "/Users/alice").unwrap();
     assert_eq!(
         mac.downloads_dir,
-        PathBuf::from("/Users/alice/Library/Application Support/com.example.desktop/UniversalUpdater/downloads")
+        PathBuf::from(
+            "/Users/alice/Library/Application Support/com.example.desktop/UniversalUpdater/downloads"
+        )
     );
 }
 
@@ -356,7 +368,8 @@ fn scheduling_and_notification_builders_prevent_injection() {
     assert!(win_xml.contains("&amp;"));
     assert!(win_xml.contains("&lt;nightly&gt;"));
 
-    let create_args = build_schtasks_create_args(&schedule.task_name, Path::new("C:\\t.xml")).unwrap();
+    let create_args =
+        build_schtasks_create_args(&schedule.task_name, Path::new("C:\\t.xml")).unwrap();
     assert!(create_args.contains(&"/Create".to_owned()));
     let del_args = build_schtasks_delete_args(&schedule.task_name).unwrap();
     assert!(del_args.contains(&"/Delete".to_owned()));
@@ -436,7 +449,10 @@ async fn package_manager_adapters_and_handoff_authorization_rules() {
         },
         dry_run: false,
     };
-    let err = adapter.handoff_verified_artifact(&denied_req).await.unwrap_err();
+    let err = adapter
+        .handoff_verified_artifact(&denied_req)
+        .await
+        .unwrap_err();
     assert_eq!(err.kind(), DesktopErrorKind::UserAuthorizationRequired);
 
     // Explicit authorization prepares reviewable pkexec apt command without executing.
@@ -464,14 +480,19 @@ async fn package_manager_adapters_and_handoff_authorization_rules() {
     }
 
     // Extension mismatch rejected.
-    assert!(package_manager_adapter(LinuxPackageManagerKind::RpmDnf)
-        .unwrap()
-        .prepare_handoff(&deb_path)
-        .is_err());
+    assert!(
+        package_manager_adapter(LinuxPackageManagerKind::RpmDnf)
+            .unwrap()
+            .prepare_handoff(&deb_path)
+            .is_err()
+    );
 
     // Tampered file rejected prior to handoff.
     std::fs::write(&deb_path, b"tampered-deb-bytes!!!!").unwrap();
-    let tampered_err = adapter.handoff_verified_artifact(&ok_req).await.unwrap_err();
+    let tampered_err = adapter
+        .handoff_verified_artifact(&ok_req)
+        .await
+        .unwrap_err();
     assert_eq!(tampered_err.kind(), DesktopErrorKind::HandoffRejected);
 
     // Headless Linux reports notification & scheduler honestly as unavailable/unsupported.
@@ -502,7 +523,8 @@ async fn package_manager_adapters_and_handoff_authorization_rules() {
 
     // macOS compatibility adapter delegates handoff to Phase 6 Swift SDK.
     let mac_root = temp_dir("mac_compat");
-    let mac_paths = resolve_macos_paths_from_home("com.example.desktop", &mac_root.to_string_lossy()).unwrap();
+    let mac_paths =
+        resolve_macos_paths_from_home("com.example.desktop", &mac_root.to_string_lossy()).unwrap();
     let mac_adapter = MacosCompatibilityAdapter::with_parts(
         "com.example.desktop".to_owned(),
         Architecture::Arm64,
@@ -561,23 +583,25 @@ async fn end_to_end_download_verify_cancel_tamper_and_recovery_preservation() {
     let root = temp_dir("e2e");
     let (sk, key) = make_key();
     let payload = Arc::new(vec![0x42u8; 64 * 1024]);
-    let (url, server) = spawn_asset_server(payload.clone(), 0, "app-2.0.0-linux-x86_64.AppImage").await;
+    let (url, server) =
+        spawn_asset_server(payload.clone(), 0, "app-2.0.0-linux-x86_64.AppImage").await;
 
     let adapter = linux_test_adapter(&root, Architecture::X86_64);
-    let updater = DesktopUpdater::with_adapter(make_config(key.clone(), true), adapter.clone()).unwrap();
+    let updater =
+        DesktopUpdater::with_adapter(make_config(key.clone(), true), adapter.clone()).unwrap();
     let mut events = updater.subscribe_events();
 
-    let manifest = signed_manifest_json(
-        &sk,
-        "2.0.0",
-        1,
-        Platform::Linux,
-        Architecture::X86_64,
-        "app-2.0.0-linux-x86_64.AppImage",
-        &url,
-        &payload,
-        None,
-    );
+    let manifest = signed_manifest_json(TestManifestSpec {
+        sk: &sk,
+        version: "2.0.0",
+        seq: 1,
+        platform: Platform::Linux,
+        architecture: Architecture::X86_64,
+        filename: "app-2.0.0-linux-x86_64.AppImage",
+        url: &url,
+        bytes: &payload,
+        sha_override: None,
+    });
     let check = updater.check_with_manifest(&manifest).await.unwrap();
     assert!(check.eligibility.is_available());
 
@@ -619,24 +643,36 @@ async fn end_to_end_download_verify_cancel_tamper_and_recovery_preservation() {
         linux_test_adapter(&cancel_root, Architecture::X86_64),
     )
     .unwrap();
-    let cancel_manifest = signed_manifest_json(
-        &sk,
-        "2.1.0",
-        2,
-        Platform::Linux,
-        Architecture::X86_64,
-        "app-2.1.0-linux-x86_64.AppImage",
-        &slow_url,
-        &slow_payload,
-        None,
+    let cancel_manifest = signed_manifest_json(TestManifestSpec {
+        sk: &sk,
+        version: "2.1.0",
+        seq: 2,
+        platform: Platform::Linux,
+        architecture: Architecture::X86_64,
+        filename: "app-2.1.0-linux-x86_64.AppImage",
+        url: &slow_url,
+        bytes: &slow_payload,
+        sha_override: None,
+    });
+    assert!(
+        cancel_updater
+            .check_with_manifest(&cancel_manifest)
+            .await
+            .unwrap()
+            .eligibility
+            .is_available()
     );
-    assert!(cancel_updater.check_with_manifest(&cancel_manifest).await.unwrap().eligibility.is_available());
 
     let cancel_updater = Arc::new(cancel_updater);
     let dl_ref = cancel_updater.clone();
     let dl_task = tokio::spawn(async move { dl_ref.download_update().await });
     tokio::time::sleep(Duration::from_millis(80)).await;
-    assert!(cancel_updater.cancel_update(Some("user cancelled".to_owned())).await.unwrap());
+    assert!(
+        cancel_updater
+            .cancel_update(Some("user cancelled".to_owned()))
+            .await
+            .unwrap()
+    );
     assert!(dl_task.await.unwrap().is_err());
     assert!(cancel_updater.verified_artifact().await.is_none());
 

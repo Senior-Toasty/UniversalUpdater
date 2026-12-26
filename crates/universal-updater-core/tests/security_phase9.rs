@@ -23,8 +23,8 @@ use universal_updater_core::{
     LoadedSessionEntry, MANIFEST_SCHEMA_VERSION, MAX_CLOCK_SKEW, MAX_JSON_DEPTH,
     MAX_RELEASE_NOTES_LEN, MAX_RETRIES_LIMIT, MAX_RETRY_DELAY, MAX_VERSION_LEN,
     ManifestExpectation, ManifestPayload, PersistedUpdateSession, Platform, PlatformTarget,
-    ProviderAuth, ProviderCapabilities, ReleaseChannel, ReleaseInfo, ReleaseQuery,
-    RetryPolicy, SESSION_SCHEMA_VERSION, SessionId, SessionStore, SignedManifest, TrustedKeyStore,
+    ProviderAuth, ProviderCapabilities, ReleaseChannel, ReleaseInfo, ReleaseQuery, RetryPolicy,
+    SESSION_SCHEMA_VERSION, SessionId, SessionStore, SignedManifest, TrustedKeyStore,
     UpdateOrchestrator, UpdatePolicy, UpdateProvider, UpdateState, UpdaterError, UrlPolicy,
     Version, compute_file_sha256, discover_recoverable_downloads, is_bidi_control, redact_url,
     reject_duplicate_json_keys, sanitize_asset_filename, sanitize_diagnostic_text, sha256_hex,
@@ -121,12 +121,18 @@ impl UpdateProvider for SlowProvider {
         }
     }
 
-    async fn fetch_latest_release(&self, _query: &ReleaseQuery) -> universal_updater_core::Result<ReleaseInfo> {
+    async fn fetch_latest_release(
+        &self,
+        _query: &ReleaseQuery,
+    ) -> universal_updater_core::Result<ReleaseInfo> {
         tokio::time::sleep(self.delay).await;
         Ok(self.release.clone())
     }
 
-    async fn list_releases(&self, _query: &ReleaseQuery) -> universal_updater_core::Result<Vec<ReleaseInfo>> {
+    async fn list_releases(
+        &self,
+        _query: &ReleaseQuery,
+    ) -> universal_updater_core::Result<Vec<ReleaseInfo>> {
         tokio::time::sleep(self.delay).await;
         Ok(vec![self.release.clone()])
     }
@@ -169,8 +175,15 @@ fn rejects_invalid_signature_wrong_signer_and_malformed_hex() {
         ),
         &sk2,
     );
-    let err = verify_manifest_json(&wrong, &store, &exp, &AntiReplayState::new(), &url_policy, now)
-        .unwrap_err();
+    let err = verify_manifest_json(
+        &wrong,
+        &store,
+        &exp,
+        &AntiReplayState::new(),
+        &url_policy,
+        now,
+    )
+    .unwrap_err();
     assert!(matches!(err, UpdaterError::InvalidSignature));
 
     // Tampered payload field after signing.
@@ -251,7 +264,11 @@ fn key_revocation_tombstones_expiry_rotation_and_weak_key_rejection() {
     assert!(store.get("key-old").is_none());
 
     // Cannot re-add by revoked ID or by importing same raw bytes under a new alias.
-    assert!(store.add_key_bytes("key-old", &sk_new.verifying_key().to_bytes()).is_err());
+    assert!(
+        store
+            .add_key_bytes("key-old", &sk_new.verifying_key().to_bytes())
+            .is_err()
+    );
     assert!(store.add_key_bytes("key-alias", &old_bytes).is_err());
 
     // Distinct error messages for revoked vs unknown vs expired keys.
@@ -294,15 +311,17 @@ fn key_revocation_tombstones_expiry_rotation_and_weak_key_rejection() {
         ),
         &sk_new,
     );
-    assert!(verify_manifest_json(
-        &manifest_bytes,
-        &store,
-        &exp,
-        &AntiReplayState::new(),
-        &UrlPolicy::strict_https(),
-        now
-    )
-    .is_ok());
+    assert!(
+        verify_manifest_json(
+            &manifest_bytes,
+            &store,
+            &exp,
+            &AntiReplayState::new(),
+            &UrlPolicy::strict_https(),
+            now
+        )
+        .is_ok()
+    );
     let err = verify_manifest_json(
         &manifest_bytes,
         &store,
@@ -324,13 +343,20 @@ fn rejects_duplicate_json_keys_unicode_escapes_trailing_data_and_deep_nesting() 
     // Top-level duplicate key.
     assert!(reject_duplicate_json_keys(br#"{"a":1,"a":2}"#).is_err());
     // Nested duplicate key.
-    assert!(reject_duplicate_json_keys(br#"{"payload":{"version":"1.0.0","version":"2.0.0"}}"#).is_err());
+    assert!(
+        reject_duplicate_json_keys(br#"{"payload":{"version":"1.0.0","version":"2.0.0"}}"#)
+            .is_err()
+    );
     // Unicode-escaped duplicate key (\u0061 == 'a').
     assert!(reject_duplicate_json_keys(br#"{"app_id":"a","\u0061pp_id":"b"}"#).is_err());
     // Trailing garbage.
     assert!(reject_duplicate_json_keys(br#"{"a":1} trailing"#).is_err());
     // Excessive nesting depth.
-    let deep = format!("{}{}", "[".repeat(MAX_JSON_DEPTH + 5), "]".repeat(MAX_JSON_DEPTH + 5));
+    let deep = format!(
+        "{}{}",
+        "[".repeat(MAX_JSON_DEPTH + 5),
+        "]".repeat(MAX_JSON_DEPTH + 5)
+    );
     assert!(reject_duplicate_json_keys(deep.as_bytes()).is_err());
 
     // End-to-end SignedManifest::from_json_bounded rejects duplicate keys.
@@ -349,7 +375,11 @@ fn rejects_duplicate_json_keys_unicode_escapes_trailing_data_and_deep_nesting() 
         &sk,
     );
     let raw_str = String::from_utf8(raw).unwrap();
-    let dup = raw_str.replacen("\"signature\":\"", "\"signature\":\"deadbeef\",\"signature\":\"", 1);
+    let dup = raw_str.replacen(
+        "\"signature\":\"",
+        "\"signature\":\"deadbeef\",\"signature\":\"",
+        1,
+    );
     assert!(SignedManifest::from_json_bounded(dup.as_bytes(), 64 * 1024).is_err());
 }
 
@@ -480,7 +510,8 @@ fn rejects_expired_future_malformed_metadata_replay_and_downgrade() {
         last_verified_version: Some(Version::parse("2.1.0").unwrap()),
         last_verified_sha256: Some(sha256_hex(body)),
     };
-    let err = verify_manifest_json(&valid_json, &store, &exp, &state, &url_policy, now).unwrap_err();
+    let err =
+        verify_manifest_json(&valid_json, &store, &exp, &state, &url_policy, now).unwrap_err();
     assert!(matches!(err, UpdaterError::ReplayDetected(_)));
 
     // Anti-replay FAIL-CLOSED: equal non-zero sequence with missing stored version/sha256 must reject!
@@ -539,24 +570,30 @@ fn rejects_expired_future_malformed_metadata_replay_and_downgrade() {
 
 #[test]
 fn policy_validate_enforces_phase9_resource_bounds() {
-    let mut p = UpdatePolicy::default();
-    p.retry_policy = RetryPolicy {
-        max_retries: MAX_RETRIES_LIMIT + 1,
-        initial_delay: Duration::from_secs(1),
-        max_delay: Duration::from_secs(10),
+    let p = UpdatePolicy {
+        retry_policy: RetryPolicy {
+            max_retries: MAX_RETRIES_LIMIT + 1,
+            initial_delay: Duration::from_secs(1),
+            max_delay: Duration::from_secs(10),
+        },
+        ..UpdatePolicy::default()
     };
     assert!(p.validate().is_err());
 
-    let mut p2 = UpdatePolicy::default();
-    p2.retry_policy = RetryPolicy {
-        max_retries: 1,
-        initial_delay: Duration::from_secs(1),
-        max_delay: MAX_RETRY_DELAY + Duration::from_secs(1),
+    let p2 = UpdatePolicy {
+        retry_policy: RetryPolicy {
+            max_retries: 1,
+            initial_delay: Duration::from_secs(1),
+            max_delay: MAX_RETRY_DELAY + Duration::from_secs(1),
+        },
+        ..UpdatePolicy::default()
     };
     assert!(p2.validate().is_err());
 
-    let mut p3 = UpdatePolicy::default();
-    p3.max_clock_skew = MAX_CLOCK_SKEW + Duration::from_secs(1);
+    let p3 = UpdatePolicy {
+        max_clock_skew: MAX_CLOCK_SKEW + Duration::from_secs(1),
+        ..UpdatePolicy::default()
+    };
     assert!(p3.validate().is_err());
 }
 
@@ -567,28 +604,69 @@ fn policy_validate_enforces_phase9_resource_bounds() {
 #[test]
 fn url_policy_blocks_http_metadata_unspecified_link_local_and_disallowed_hosts() {
     let strict = UrlPolicy::strict_https();
-    assert!(strict.validate_url("http://updates.example.com/app.bin").is_err());
-    assert!(strict.validate_url("https://user:pass@updates.example.com/app.bin").is_err());
-    assert!(strict.validate_url("https://169.254.169.254/latest/meta-data/").is_err());
-    assert!(strict.validate_url("https://metadata.google.internal/computeMetadata/v1/").is_err());
+    assert!(
+        strict
+            .validate_url("http://updates.example.com/app.bin")
+            .is_err()
+    );
+    assert!(
+        strict
+            .validate_url("https://user:pass@updates.example.com/app.bin")
+            .is_err()
+    );
+    assert!(
+        strict
+            .validate_url("https://169.254.169.254/latest/meta-data/")
+            .is_err()
+    );
+    assert!(
+        strict
+            .validate_url("https://metadata.google.internal/computeMetadata/v1/")
+            .is_err()
+    );
     assert!(strict.validate_url("https://0.0.0.0/app.bin").is_err());
     assert!(strict.validate_url("https://[fe80::1]/app.bin").is_err());
-    assert!(strict.validate_url("https://[::ffff:169.254.169.254]/app.bin").is_err());
-    assert!(strict.validate_url("https://updates.example.com/app.bin\r\nX-Injected: 1").is_err());
+    assert!(
+        strict
+            .validate_url("https://[::ffff:169.254.169.254]/app.bin")
+            .is_err()
+    );
+    assert!(
+        strict
+            .validate_url("https://updates.example.com/app.bin\r\nX-Injected: 1")
+            .is_err()
+    );
 
     let pinned = UrlPolicy::strict_https().with_allowed_hosts(["releases.example.com"]);
-    assert!(pinned.validate_url("https://releases.example.com/app.bin").is_ok());
-    assert!(pinned.validate_url("https://evil.example.com/app.bin").is_err());
+    assert!(
+        pinned
+            .validate_url("https://releases.example.com/app.bin")
+            .is_ok()
+    );
+    assert!(
+        pinned
+            .validate_url("https://evil.example.com/app.bin")
+            .is_err()
+    );
 }
 
 #[test]
 fn provider_auth_rejects_forbidden_headers_and_redacts_debug() {
-    for forbidden in ["Proxy-Authorization", "Cookie", "Range", "If-Range", "Content-Type"] {
+    for forbidden in [
+        "Proxy-Authorization",
+        "Cookie",
+        "Range",
+        "If-Range",
+        "Content-Type",
+    ] {
         let auth = ProviderAuth::CustomHeader {
             name: forbidden.to_owned(),
             value: "secret-value".to_owned(),
         };
-        assert!(auth.validate().is_err(), "expected {forbidden} to be rejected");
+        assert!(
+            auth.validate().is_err(),
+            "expected {forbidden} to be rejected"
+        );
     }
 
     let secret = "super-secret-token-value-12345";
@@ -657,7 +735,12 @@ async fn download_engine_rejects_unexpected_206_and_oversized_and_html_responses
         .await
         .unwrap_err();
     assert!(!dir.join("pkg.bin").exists());
-    assert!(matches!(err, UpdaterError::MalformedResponse(_) | UpdaterError::ServerError { .. } | UpdaterError::Network(_)));
+    assert!(matches!(
+        err,
+        UpdaterError::MalformedResponse(_)
+            | UpdaterError::ServerError { .. }
+            | UpdaterError::Network(_)
+    ));
 
     // Server 2: returns oversized Content-Length exceeding max_asset_size.
     let l2 = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -767,7 +850,10 @@ async fn redirect_limit_and_https_downgrade_are_enforced_by_url_policy() {
         )
         .await
         .unwrap_err();
-    assert!(matches!(err, UpdaterError::InvalidRedirect(_) | UpdaterError::Network(_)));
+    assert!(matches!(
+        err,
+        UpdaterError::InvalidRedirect(_) | UpdaterError::Network(_)
+    ));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -830,16 +916,28 @@ async fn rejects_symlinks_across_hashing_integrity_recovery_and_session_store() 
     let store = FileSessionStore::new(&sessions_dir);
     assert!(store.load(&sid).await.is_err());
     let listed = store.list().await.unwrap();
-    assert!(listed.iter().any(|e| matches!(e, LoadedSessionEntry::Corrupt { .. })));
+    assert!(
+        listed
+            .iter()
+            .any(|e| matches!(e, LoadedSessionEntry::Corrupt { .. }))
+    );
     store.delete(&sid).await.unwrap();
-    assert!(target.exists(), "delete must unlink symlink without removing target");
+    assert!(
+        target.exists(),
+        "delete must unlink symlink without removing target"
+    );
     assert!(!session_link.exists());
 
     // Symlinked partial metadata file is ignored during recovery discovery.
     let dl_dir = dir.join("downloads");
     std::fs::create_dir_all(&dl_dir).unwrap();
     symlink(&target, dl_dir.join("app.bin.part.meta")).unwrap();
-    assert!(discover_recoverable_downloads(&dl_dir).await.unwrap().is_empty());
+    assert!(
+        discover_recoverable_downloads(&dl_dir)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -877,7 +975,11 @@ async fn quarantine_and_session_files_use_private_permissions() {
     };
     store.save(&session).await.unwrap();
 
-    let dir_mode = std::fs::metadata(&sessions_dir).unwrap().permissions().mode() & 0o777;
+    let dir_mode = std::fs::metadata(&sessions_dir)
+        .unwrap()
+        .permissions()
+        .mode()
+        & 0o777;
     let file_mode = std::fs::metadata(sessions_dir.join("perm-session.json"))
         .unwrap()
         .permissions()
@@ -892,12 +994,26 @@ async fn quarantine_and_session_files_use_private_permissions() {
     std::fs::write(&bad1, b"corrupt-1").unwrap();
     std::fs::write(&bad2, b"corrupt-2").unwrap();
     let good_sha = sha256_hex(b"expected");
-    assert!(verify_file_integrity(&bad1, None, &good_sha, Some((&dir, IntegrityFailurePolicy::Quarantine)))
+    assert!(
+        verify_file_integrity(
+            &bad1,
+            None,
+            &good_sha,
+            Some((&dir, IntegrityFailurePolicy::Quarantine))
+        )
         .await
-        .is_err());
-    assert!(verify_file_integrity(&bad2, None, &good_sha, Some((&dir, IntegrityFailurePolicy::Quarantine)))
+        .is_err()
+    );
+    assert!(
+        verify_file_integrity(
+            &bad2,
+            None,
+            &good_sha,
+            Some((&dir, IntegrityFailurePolicy::Quarantine))
+        )
         .await
-        .is_err());
+        .is_err()
+    );
     let q_dir = dir.join(".quarantine");
     let q_entries: Vec<_> = std::fs::read_dir(&q_dir)
         .unwrap()
@@ -1043,7 +1159,10 @@ async fn concurrent_checks_are_serialized_and_conflicts_rejected() {
     let (r1, r2) = tokio::join!(o1.check_for_updates(), o2.check_for_updates());
     let conflict_seen = matches!(r1, Err(UpdaterError::OperationInProgress(_)))
         || matches!(r2, Err(UpdaterError::OperationInProgress(_)));
-    assert!(conflict_seen, "expected one concurrent check to fail with OperationInProgress");
+    assert!(
+        conflict_seen,
+        "expected one concurrent check to fail with OperationInProgress"
+    );
 
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -1077,7 +1196,10 @@ fn sanitize_diagnostic_text_and_redact_url_prevent_secret_and_control_leakage() 
     let truncated = sanitize_diagnostic_text("héllo wörld 🚀🚀🚀", 10);
     assert!(truncated.ends_with("..."));
 
-    let u = url::Url::parse("https://user:pass@updates.example.com:8443/v1/release?token=topsecret#frag").unwrap();
+    let u = url::Url::parse(
+        "https://user:pass@updates.example.com:8443/v1/release?token=topsecret#frag",
+    )
+    .unwrap();
     let redacted = redact_url(&u);
     assert!(!redacted.contains("topsecret"));
     assert!(!redacted.contains("pass"));

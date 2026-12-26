@@ -22,8 +22,8 @@ pub mod windows;
 pub use adapter::{
     DesktopCapabilities, DesktopOs, DesktopPlatformAdapter, DesktopPlatformInfo,
     DesktopStoragePaths, HandoffMode, HandoffOutcome, HandoffRequest, LinuxPackageManagerKind,
-    NotificationOutcome, NotificationRequest, NotificationUrgency, ScheduleConfig,
-    ScheduleOutcome, UserAuthorization,
+    NotificationOutcome, NotificationRequest, NotificationUrgency, ScheduleConfig, ScheduleOutcome,
+    UserAuthorization,
 };
 pub use error::{DesktopError, DesktopErrorKind, DesktopResult};
 pub use linux::{

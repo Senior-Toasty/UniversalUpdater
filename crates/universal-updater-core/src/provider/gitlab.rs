@@ -175,7 +175,9 @@ impl GitLabReleasesProvider {
             || project.contains('\\')
             || project.contains('?')
             || project.contains('#')
-            || project.chars().any(|c| c.is_control() || is_bidi_control(c))
+            || project
+                .chars()
+                .any(|c| c.is_control() || is_bidi_control(c))
         {
             return Err(UpdaterError::InvalidConfig(
                 "invalid GitLab project ID or path".to_owned(),

@@ -5,9 +5,7 @@
 //! cargo run -p universal-themes-core --example themes_quickstart
 //! ```
 
-use universal_themes_core::{
-    Color, HostAppearance, NO_WAY_HOME_ID, NoWayHomeMode, ThemeCatalog,
-};
+use universal_themes_core::{Color, HostAppearance, NO_WAY_HOME_ID, NoWayHomeMode, ThemeCatalog};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let catalog = ThemeCatalog::load_embedded()?;
@@ -30,9 +28,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Resolve No Way Home across System (Light/Dark), Light, Dark, and Third variants.
     for (label, mode, host) in [
-        ("SYSTEM (light host)", NoWayHomeMode::System, HostAppearance::Light),
-        ("SYSTEM (dark host)", NoWayHomeMode::System, HostAppearance::Dark),
-        ("THIRD (custom dark on red)", NoWayHomeMode::Third, HostAppearance::Light),
+        (
+            "SYSTEM (light host)",
+            NoWayHomeMode::System,
+            HostAppearance::Light,
+        ),
+        (
+            "SYSTEM (dark host)",
+            NoWayHomeMode::System,
+            HostAppearance::Dark,
+        ),
+        (
+            "THIRD (custom dark on red)",
+            NoWayHomeMode::Third,
+            HostAppearance::Light,
+        ),
     ] {
         let resolved = catalog.resolve(NO_WAY_HOME_ID, mode, host)?;
         println!(

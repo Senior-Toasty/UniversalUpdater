@@ -10,7 +10,9 @@ use url::Url;
 
 use crate::error::{Result, UpdaterError};
 use crate::policy::RetryPolicy;
-use crate::provider::generic_https::{GenericHttpsConfig, GenericHttpsProvider, GenericMetadataFormat};
+use crate::provider::generic_https::{
+    GenericHttpsConfig, GenericHttpsProvider, GenericMetadataFormat,
+};
 use crate::provider::http::ProviderAuth;
 use crate::provider::{
     DEFAULT_USER_AGENT, ProviderCapabilities, ReleaseInfo, ReleaseQuery, UpdateProvider,
@@ -140,7 +142,8 @@ impl SelfHostedProvider {
                 config.url_policy.validate_parsed(&joined)?;
                 if !is_same_origin(&api_base, &joined) {
                     return Err(UpdaterError::InvalidUrl(
-                        "releases_path must remain on the configured api_base_url origin".to_owned(),
+                        "releases_path must remain on the configured api_base_url origin"
+                            .to_owned(),
                     ));
                 }
                 joined.to_string()
