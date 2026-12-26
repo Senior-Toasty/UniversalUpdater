@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node scripts/preview-docs.mjs",
     "build": "node scripts/preview-docs.mjs --check",
-    "start": "node scripts/preview-docs.mjs"
+    "start": "node scripts/preview-docs.mjs",
+    "lint": "node --check scripts/preview-docs.mjs && node --check scripts/validate-packages.mjs && node scripts/validate-packages.mjs"
   }
 }
